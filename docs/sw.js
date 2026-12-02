@@ -1,5 +1,5 @@
 // Service Worker for LinkedIn Studio & FrontierPilot Career Radar (Offline-First PWA)
-const CACHE_NAME = 'frontierpilot-v2.6-curated-queue-sync';
+const CACHE_NAME = 'frontierpilot-v2.7-pin-modal-auth';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS_TO_CACHE = [
   './gethired.html',
   './dossier.html',
   './manifest.json',
+  './assets/js/api-auth.js',
   './assets/js/firebase-auth.js',
   './assets/bootstrap.min.css',
   './assets/bootstrap.bundle.min.js',
