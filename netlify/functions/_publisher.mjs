@@ -202,11 +202,12 @@ async function publishViaPublora(content, scheduledTime, mediaUrls) {
 }
 
 /**
- * Publish a draft via Direct LinkedIn API first, falling back to Publora.
+ * Publish a draft via Direct LinkedIn API (primary). Only falls back to Publora
+ * if Direct LinkedIn credentials are not configured.
  */
 export async function publishDraft(draft, scheduledTime) {
   const official = await publishViaLinkedInOfficial(draft.content || "");
-  if (official.success) return official;
+  if (official.attempted) return official;
 
   const publora = await publishViaPublora(
     draft.content || "",
@@ -217,7 +218,7 @@ export async function publishDraft(draft, scheduledTime) {
 
   return {
     success: false,
-    error: publora.error || official.error || "No LinkedIn or Publora credentials configured",
+    error: publora.error || "No LinkedIn or Publora credentials configured",
   };
 }
 
