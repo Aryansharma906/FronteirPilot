@@ -88,12 +88,26 @@ export function getDefaultScheduleSlot() {
 
 async function publishViaLinkedInOfficial(content) {
   const token = getEnv("LINKEDIN_ACCESS_TOKEN");
-  let author = getEnv("LINKEDIN_AUTHOR_URN");
-  if (!token || !author) {
+  if (!token) {
     return { attempted: false, success: false };
   }
-  if (author.startsWith("urn:li:person:")) {
-    author = author.replace("urn:li:person:", "urn:li:member:");
+
+  let author = "";
+  try {
+    const meResp = await fetch("https://api.linkedin.com/v2/userinfo", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (meResp.ok) {
+      const me = await meResp.json();
+      if (me?.sub) author = `urn:li:person:${me.sub}`;
+    }
+  } catch (_) {}
+
+  if (!author) {
+    author = getEnv("LINKEDIN_AUTHOR_URN");
+  }
+  if (!author) {
+    return { attempted: false, success: false };
   }
 
   const resp = await fetch(LINKEDIN_UGC_URL, {
