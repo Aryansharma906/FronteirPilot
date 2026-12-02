@@ -106,6 +106,7 @@ def enforce_frontierpilot_auth():
     allowed_prefixes = (
         "/assets/", "/media/", "/manifest.json", "/sw.js",
         "/login", "/logout", "/api/auth/", "/api/slack/access",
+        "/slack/interactions", "/slack/events", "/api/sparks/trigger", "/action/",
         "/frontierpilot/assets/", "/gethired/assets/", "/dossier/assets/",
         "/frontierpilot/manifest.json", "/gethired/manifest.json", "/dossier/manifest.json",
         "/frontierpilot/sw.js", "/gethired/sw.js", "/dossier/sw.js"

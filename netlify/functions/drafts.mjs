@@ -1,68 +1,120 @@
 /**
  * FrontierPilot 2.0 — Serverless LinkedIn Autonomous Creator Studio API
+ * Persists drafts in Netlify Blobs and publishes via LinkedIn REST API / Publora.
  */
 
-import { DRAFTS } from "./drafts_data.mjs";
+import { getDrafts, prependDraft, deleteDraft } from "./_store.mjs";
+import {
+  approveAndPublishDraft,
+  buildSlackApprovalBlocks,
+  generatePostWithGemini,
+  getDefaultScheduleSlot,
+  getSiteUrl,
+  rejectDraft,
+  sendSlackMessage,
+} from "./_publisher.mjs";
 
-let liveDrafts = [...DRAFTS];
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
 
-export default async (req, context) => {
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload, null, 2), {
+    status,
+    headers: { "Content-Type": "application/json", ...CORS_HEADERS },
+  });
+}
+
+function htmlTapResponse(title, badge, bg, message, siteUrl) {
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; padding: 24px; text-align: center; }
+    .card { background: #1e293b; border-radius: 16px; padding: 32px 24px; max-width: 480px; margin: 40px auto; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+    .badge { display: inline-block; background: ${bg}; color: white; padding: 8px 18px; border-radius: 9999px; font-weight: 700; font-size: 16px; margin-bottom: 20px; }
+    h2 { font-size: 20px; margin-bottom: 12px; line-height: 1.4; }
+    p { color: #94a3b8; font-size: 14px; line-height: 1.6; margin-bottom: 28px; }
+    a.btn { display: inline-block; background: #3b82f6; color: white; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">${badge}</div>
+    <h2>${title}</h2>
+    <p>${message}</p>
+    <a href="${siteUrl}" class="btn">📱 Open Approval Studio</a>
+  </div>
+</body>
+</html>`;
+  return new Response(html, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
+export default async (req) => {
   const url = new URL(req.url);
   const pathname = url.pathname;
+  const siteUrl = getSiteUrl(req.url);
 
   if (req.method === "OPTIONS") {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization"
-      }
-    });
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
 
-  // 1. List drafts: GET /api/drafts
+  // 1. 1-Tap Mobile Approval: GET /api/drafts/:id/approve-tap
+  if (req.method === "GET" && pathname.endsWith("/approve-tap")) {
+    const parts = pathname.split("/").filter(Boolean);
+    const draftId = parts[parts.length - 2] || "";
+    const res = await approveAndPublishDraft(draftId, "Aryan (Mobile 1-Tap)", null, siteUrl);
+    const topic = res.draft?.topic || draftId;
+    if (res.success) {
+      return htmlTapResponse(
+        topic,
+        "✅ Approved & Published",
+        "#10b981",
+        `Dispatched via ${res.backend} (${res.publora_id}).`,
+        siteUrl
+      );
+    }
+    return htmlTapResponse(
+      topic,
+      "⚠️ Approval Note",
+      "#f59e0b",
+      res.error || "Could not publish draft.",
+      siteUrl
+    );
+  }
+
+  // 2. 1-Tap Mobile Reject: GET /api/drafts/:id/reject-tap
+  if (req.method === "GET" && pathname.endsWith("/reject-tap")) {
+    const parts = pathname.split("/").filter(Boolean);
+    const draftId = parts[parts.length - 2] || "";
+    const res = await rejectDraft(draftId, "Aryan (Mobile 1-Tap)", siteUrl);
+    return htmlTapResponse(
+      res.draft?.topic || draftId,
+      "❌ Post Rejected",
+      "#ef4444",
+      "Draft has been archived in Netlify Blobs.",
+      siteUrl
+    );
+  }
+
+  // 3. List drafts: GET /api/drafts
   if (req.method === "GET") {
-    return new Response(JSON.stringify(liveDrafts, null, 2), {
-      status: 200,
-      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
-    });
+    const drafts = await getDrafts();
+    return jsonResponse(drafts);
   }
 
-  // 2. Generate new post with Gemini: POST /api/drafts/generate
+  // 4. Generate new post with Gemini: POST /api/drafts/generate
   if (req.method === "POST" && pathname.includes("/generate")) {
-    let body = {};
-    try {
-      body = await req.json();
-    } catch (e) {}
-
+    const body = await req.json().catch(() => ({}));
     const topic = body.topic || "Autonomous engineering agents vs traditional dev workflows";
-    const geminiKey = process.env.GEMINI_API_KEY || (typeof Netlify !== 'undefined' && Netlify.env?.get('GEMINI_API_KEY'));
-
-    let generatedText = "";
-    if (geminiKey) {
-      try {
-        const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [{
-                text: `Write an authentic founder LinkedIn post about: "${topic}". Rules: 1-2 sentence punchy paragraphs, max 1 em-dash, no corporate buzzwords, optimal length 900-1200 characters.`
-              }]
-            }]
-          })
-        });
-        const resData = await geminiRes.json();
-        generatedText = resData.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      } catch (err) {
-        console.error("Gemini generation error:", err);
-      }
-    }
-
-    if (!generatedText) {
-      generatedText = `Most teams treat AI agents as fancy autocomplete.\n\nThe real unlock is delegating entire operational loops: automated tests, cloud edge deployments, and real-time approval gateways.\n\nWhen your system runs 24/7 on edge, you stop being a ticket-pusher and become an architect.\n\nThe future belongs to engineers who multiply leverage.`;
-    }
+    const generatedText = await generatePostWithGemini(topic);
 
     const newDraft = {
       id: `draft_${Date.now()}`,
@@ -71,98 +123,75 @@ export default async (req, context) => {
       hook_formula: "Direct Contrast",
       content: generatedText,
       status: "pending_approval",
+      scheduled_time: getDefaultScheduleSlot(),
+      scheduledTime: getDefaultScheduleSlot(),
       createdAt: new Date().toISOString(),
       created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
       characterCount: generatedText.length,
-      char_count: generatedText.length
+      char_count: generatedText.length,
     };
 
-    liveDrafts.unshift(newDraft);
+    await prependDraft(newDraft);
 
-    // Slack Notification
-    const slackWebhook = process.env.SLACK_WEBHOOK_URL || (typeof Netlify !== 'undefined' && Netlify.env?.get('SLACK_WEBHOOK_URL'));
-    if (slackWebhook) {
-      try {
-        await fetch(slackWebhook, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text: `📝 *[FrontierPilot 2.0 Cloud]* New Post Draft Generated:\n*Topic:* ${topic}\n\n${generatedText.slice(0, 200)}...`
-          })
-        });
-      } catch (e) {}
-    }
+    const blocks = buildSlackApprovalBlocks(newDraft, siteUrl);
+    await sendSlackMessage(`📝 New LinkedIn Post ready for approval: ${topic}`, blocks).catch(() => {});
 
-    return new Response(JSON.stringify({ success: true, draft: newDraft }), {
-      status: 200,
-      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
-    });
+    return jsonResponse({ success: true, draft: newDraft });
   }
 
-  // 3. Approve draft: POST /api/drafts/:id/approve
+  // 5. Reschedule all unpublished approved drafts: POST /api/drafts/reschedule-pending
+  if (req.method === "POST" && pathname.includes("/reschedule-pending")) {
+    const drafts = await getDrafts();
+    const candidates = drafts.filter(
+      (d) => (d.status === "approved" || d.status === "pending_approval") && !d.publora_id
+    );
+    const results = [];
+    let slotMs = Date.now() + 15 * 60 * 1000;
+    for (const d of candidates) {
+      if (d.status !== "approved") continue;
+      const iso = new Date(slotMs).toISOString().replace(/\.\d{3}Z$/, "Z");
+      const res = await approveAndPublishDraft(d.id, "Aryan (Cloud Reschedule)", iso, siteUrl);
+      results.push({ id: d.id, topic: d.topic, scheduled_time: iso, success: res.success, error: res.error });
+      slotMs += 4 * 60 * 60 * 1000;
+    }
+    return jsonResponse({ success: true, rescheduled: results.length, results });
+  }
+
+  // 6. Approve & Publish draft: POST /api/drafts/:id/approve
   if (req.method === "POST" && pathname.includes("/approve")) {
-    const parts = pathname.split("/");
-    const draftId = parts[3] || "draft";
-
-    const target = liveDrafts.find(d => d.id === draftId);
-    if (target) {
-      target.status = "scheduled";
-    }
-
-    const slackWebhook = process.env.SLACK_WEBHOOK_URL || (typeof Netlify !== 'undefined' && Netlify.env?.get('SLACK_WEBHOOK_URL'));
-    if (slackWebhook) {
-      await fetch(slackWebhook, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: `🎉 *[FrontierPilot 2.0 Cloud]* Post Approved & Scheduled: \`${draftId}\` by Aryan Sharma.`
-        })
-      });
-    }
-
-    return new Response(JSON.stringify({ success: true, message: `Draft ${draftId} approved and scheduled` }), {
-      status: 200,
-      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
-    });
+    const parts = pathname.split("/").filter(Boolean);
+    const draftId = parts[parts.length - 2] || "";
+    const body = await req.json().catch(() => ({}));
+    const res = await approveAndPublishDraft(
+      draftId,
+      "Aryan Sharma",
+      body.scheduled_time || body.scheduledTime || null,
+      siteUrl
+    );
+    return jsonResponse(res, res.draft ? 200 : 404);
   }
 
-  // 4. Reject draft: POST /api/drafts/:id/reject
+  // 7. Reject draft: POST /api/drafts/:id/reject
   if (req.method === "POST" && pathname.includes("/reject")) {
-    const parts = pathname.split("/");
-    const draftId = parts[3] || "draft";
-
-    const target = liveDrafts.find(d => d.id === draftId);
-    if (target) {
-      target.status = "rejected";
-    }
-
-    return new Response(JSON.stringify({ success: true, message: `Draft ${draftId} rejected` }), {
-      status: 200,
-      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
-    });
+    const parts = pathname.split("/").filter(Boolean);
+    const draftId = parts[parts.length - 2] || "";
+    const res = await rejectDraft(draftId, "Aryan Sharma", siteUrl);
+    return jsonResponse(res, res.success ? 200 : 404);
   }
 
-  // 5. Delete draft: DELETE /api/drafts/:id
+  // 8. Delete draft: DELETE /api/drafts/:id
   if (req.method === "DELETE") {
-    const parts = pathname.split("/");
-    const draftId = parts[3] || "draft";
-    liveDrafts = liveDrafts.filter(d => d.id !== draftId);
-    return new Response(JSON.stringify({ success: true, message: `Draft ${draftId} removed` }), {
-      status: 200,
-      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
-    });
+    const parts = pathname.split("/").filter(Boolean);
+    const draftId = parts[parts.length - 1] || "";
+    const removed = await deleteDraft(draftId);
+    return jsonResponse({ success: removed, message: removed ? `Draft ${draftId} removed` : `Draft ${draftId} not found` });
   }
 
-  // Fallback
-  return new Response(JSON.stringify(liveDrafts, null, 2), {
-    status: 200,
-    headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
-  });
+  const drafts = await getDrafts();
+  return jsonResponse(drafts);
 };
 
 export const config = {
-  path: [
-    "/api/drafts",
-    "/api/drafts/*"
-  ]
+  path: ["/api/drafts", "/api/drafts/*"],
 };

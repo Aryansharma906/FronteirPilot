@@ -1,0 +1,373 @@
+/**
+ * Shared LinkedIn / Publora publisher, Gemini generator, and Slack Block Kit helpers
+ * for Netlify Serverless Functions.
+ */
+import { getDraftById, updateDraft } from "./_store.mjs";
+
+const PUBLORA_BASE = "https://api.publora.com/api/v1";
+const LINKEDIN_UGC_URL = "https://api.linkedin.com/v2/ugcPosts";
+
+export function getEnv(name) {
+  return (
+    process.env[name] ||
+    (typeof Netlify !== "undefined" ? Netlify.env?.get(name) : undefined) ||
+    ""
+  ).trim();
+}
+
+export function getSiteUrl(reqUrl) {
+  const configured = getEnv("STUDIO_URL") || getEnv("URL");
+  if (configured) return configured.replace(/\/+$/, "");
+  if (reqUrl) {
+    try {
+      return new URL(reqUrl).origin;
+    } catch (_) {}
+  }
+  return "https://frontierpilot-studio.netlify.app";
+}
+
+export function getDefaultScheduleSlot() {
+  const now = new Date();
+  const target = new Date(now);
+  target.setUTCHours(4, 30, 0, 0); // 10:00 AM IST = 04:30 UTC
+  if (now >= target) {
+    target.setTime(now.getTime() + 5 * 60 * 1000);
+  }
+  return target.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+async function publishViaLinkedInOfficial(content) {
+  const token = getEnv("LINKEDIN_ACCESS_TOKEN");
+  let author = getEnv("LINKEDIN_AUTHOR_URN");
+  if (!token || !author) {
+    return { attempted: false, success: false };
+  }
+  if (author.startsWith("urn:li:member:")) {
+    author = author.replace("urn:li:member:", "urn:li:person:");
+  }
+
+  const resp = await fetch(LINKEDIN_UGC_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "X-Restli-Protocol-Version": "2.0.0",
+    },
+    body: JSON.stringify({
+      author,
+      lifecycleState: "PUBLISHED",
+      specificContent: {
+        "com.linkedin.ugc.ShareContent": {
+          shareCommentary: { text: content },
+          shareMediaCategory: "NONE",
+        },
+      },
+      visibility: {
+        "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC",
+      },
+    }),
+  });
+
+  const data = await resp.json().catch(() => ({}));
+  if (resp.ok) {
+    return {
+      attempted: true,
+      success: true,
+      backend: "official_linkedin",
+      id: data.id || resp.headers.get("x-restli-id") || "linkedin_post",
+    };
+  }
+  return {
+    attempted: true,
+    success: false,
+    backend: "official_linkedin",
+    error: data.message || `LinkedIn HTTP ${resp.status}`,
+  };
+}
+
+async function resolvePubloraPlatformId(apiKey) {
+  const explicit = getEnv("PUBLORA_PLATFORM_ID") || getEnv("LINKEDIN_PLATFORM_ID");
+  if (explicit) return explicit;
+
+  const resp = await fetch(`${PUBLORA_BASE}/platform-connections`, {
+    headers: { "x-publora-key": apiKey, "Content-Type": "application/json" },
+  });
+  if (!resp.ok) return "";
+  const payload = await resp.json().catch(() => ({}));
+  const rows = payload.connections || payload.data || payload;
+  if (!Array.isArray(rows)) return "";
+  const linkedin = rows
+    .map((c) => c?.platformId)
+    .filter((id) => typeof id === "string" && id.startsWith("linkedin-"));
+  return linkedin.length === 1 ? linkedin[0] : linkedin[0] || "";
+}
+
+async function publishViaPublora(content, scheduledTime, mediaUrls) {
+  const apiKey = getEnv("PUBLORA_API_KEY");
+  if (!apiKey) {
+    return { attempted: false, success: false, error: "PUBLORA_API_KEY not set" };
+  }
+
+  const platformId = await resolvePubloraPlatformId(apiKey);
+  if (!platformId) {
+    return {
+      attempted: true,
+      success: false,
+      backend: "publora",
+      error: "No LinkedIn platformId found in Publora",
+    };
+  }
+
+  const payload = {
+    content,
+    platforms: [platformId],
+  };
+  if (scheduledTime) payload.scheduledTime = scheduledTime;
+  if (Array.isArray(mediaUrls) && mediaUrls.length > 0) payload.mediaUrls = mediaUrls;
+
+  const resp = await fetch(`${PUBLORA_BASE}/create-post`, {
+    method: "POST",
+    headers: {
+      "x-publora-key": apiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (resp.ok) {
+    return {
+      attempted: true,
+      success: true,
+      backend: "publora",
+      id: data.postGroupId || data.id || "publora_scheduled",
+      scheduledTime,
+    };
+  }
+  return {
+    attempted: true,
+    success: false,
+    backend: "publora",
+    error: data.message || data.error || `Publora HTTP ${resp.status}`,
+  };
+}
+
+/**
+ * Publish a draft via Direct LinkedIn API first, falling back to Publora.
+ */
+export async function publishDraft(draft, scheduledTime) {
+  const official = await publishViaLinkedInOfficial(draft.content || "");
+  if (official.success) return official;
+
+  const publora = await publishViaPublora(
+    draft.content || "",
+    scheduledTime || draft.scheduled_time || getDefaultScheduleSlot(),
+    draft.media_urls
+  );
+  if (publora.success) return publora;
+
+  return {
+    success: false,
+    error: publora.error || official.error || "No LinkedIn or Publora credentials configured",
+  };
+}
+
+export function buildSlackApprovalBlocks(draft, siteUrl) {
+  const baseUrl = siteUrl || getSiteUrl();
+  const draftId = draft.id;
+  const topic = draft.topic || "LinkedIn Post";
+  const hook = draft.hook_formula || draft.hookFormula || "Proven Hook";
+  const content = draft.content || "";
+  const charCount = draft.char_count || content.length;
+  const status = draft.status || "pending_approval";
+  const slot = draft.scheduled_time || getDefaultScheduleSlot();
+
+  let statusText = "🟡 *Ready for Review & Approval*";
+  if (status === "published") statusText = "✅ *Published to LinkedIn*";
+  else if (status === "scheduled") statusText = "✅ *Approved & Scheduled via Publora*";
+  else if (status === "rejected") statusText = "❌ *Draft Rejected*";
+
+  const blocks = [
+    {
+      type: "header",
+      text: { type: "plain_text", text: `LinkedIn Draft: ${topic.slice(0, 120)}`, emoji: true },
+    },
+    {
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: `${statusText}\n*Hook Formula:* \`${hook}\`\n*Length:* ${charCount} chars\n*Suggested Slot:* \`${slot}\``,
+      },
+    },
+    { type: "divider" },
+    {
+      type: "section",
+      text: { type: "mrkdwn", text: `\`\`\`${content.slice(0, 2900)}\`\`\`` },
+    },
+  ];
+
+  if (status === "pending_approval") {
+    blocks.push({
+      type: "actions",
+      block_id: `actions_${draftId}`,
+      elements: [
+        {
+          type: "button",
+          text: { type: "plain_text", text: "💼 FrontierPilot", emoji: true },
+          url: `${baseUrl}/frontierpilot`,
+          action_id: "open_frontierpilot",
+        },
+        {
+          type: "button",
+          text: { type: "plain_text", text: "✅ Approve & Schedule", emoji: true },
+          style: "primary",
+          value: `approve:${draftId}`,
+          url: `${baseUrl}/api/drafts/${draftId}/approve-tap`,
+          action_id: "approve_draft",
+        },
+        {
+          type: "button",
+          text: { type: "plain_text", text: "❌ Reject", emoji: true },
+          style: "danger",
+          value: `reject:${draftId}`,
+          url: `${baseUrl}/api/drafts/${draftId}/reject-tap`,
+          action_id: "reject_draft",
+        },
+      ],
+    });
+  }
+
+  return blocks;
+}
+
+export async function sendSlackMessage(text, blocks) {
+  const webhookUrl = getEnv("SLACK_WEBHOOK_URL");
+  if (!webhookUrl) return { success: false, error: "SLACK_WEBHOOK_URL missing" };
+
+  const body = blocks ? { text, blocks } : { text };
+  const resp = await fetch(webhookUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return { success: resp.ok, status: resp.status };
+}
+
+/**
+ * Approve a draft, publish/schedule it, persist to Blobs, and notify Slack.
+ */
+export async function approveAndPublishDraft(draftId, actor = "Aryan", scheduledTime = null, siteUrl = null) {
+  const draft = await getDraftById(draftId);
+  if (!draft) {
+    return { success: false, error: `Draft ${draftId} not found` };
+  }
+  if (draft.status === "published" || draft.status === "scheduled") {
+    return {
+      success: false,
+      error: `Draft '${draft.topic}' is already ${draft.status}. Double-posting prevented.`,
+      draft,
+      blocks: buildSlackApprovalBlocks(draft, siteUrl),
+    };
+  }
+
+  const slot = scheduledTime || draft.scheduled_time || getDefaultScheduleSlot();
+  const pubRes = await publishDraft(draft, slot);
+
+  const newStatus = pubRes.success
+    ? pubRes.backend === "official_linkedin"
+      ? "published"
+      : "scheduled"
+    : "approved";
+
+  const updated = await updateDraft(draftId, {
+    status: newStatus,
+    approved_by: actor,
+    approved_at: new Date().toISOString(),
+    scheduled_time: slot,
+    scheduledTime: slot,
+    publora_id: pubRes.id || null,
+    publish_error: pubRes.success ? null : pubRes.error || null,
+    published_at: newStatus === "published" ? new Date().toISOString() : null,
+  });
+
+  const msg = pubRes.success
+    ? `🚀 *[FrontierPilot Cloud]* ${newStatus === "published" ? "Published live" : "Scheduled"} via *${pubRes.backend}* (\`${pubRes.id}\`) by ${actor}: *${draft.topic}*`
+    : `⚠️ *[FrontierPilot Cloud]* Draft approved by ${actor}, but publishing failed (${pubRes.error}): *${draft.topic}*`;
+
+  await sendSlackMessage(msg).catch(() => {});
+
+  return {
+    success: pubRes.success,
+    status: newStatus,
+    backend: pubRes.backend || null,
+    publora_id: pubRes.id || null,
+    error: pubRes.error || null,
+    draft: updated,
+    blocks: buildSlackApprovalBlocks(updated, siteUrl),
+  };
+}
+
+export async function rejectDraft(draftId, actor = "Aryan", siteUrl = null) {
+  const updated = await updateDraft(draftId, {
+    status: "rejected",
+    rejected_by: actor,
+  });
+  if (!updated) return { success: false, error: `Draft ${draftId} not found` };
+  return {
+    success: true,
+    draft: updated,
+    blocks: buildSlackApprovalBlocks(updated, siteUrl),
+  };
+}
+
+export async function generatePostWithGemini(topic) {
+  const apiKey = getEnv("GEMINI_API_KEY");
+  let content = "";
+
+  if (apiKey) {
+    for (const model of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    {
+                      text:
+                        `Write an authentic founder/engineer LinkedIn post about: "${topic}". ` +
+                        `Rules: 1-2 sentence punchy paragraphs, max 1 em-dash, no corporate buzzwords ` +
+                        `(no leverage, utilize, seamless, delve, landscape, paradigm), optimal length 900-1200 characters.`,
+                    },
+                  ],
+                },
+              ],
+            }),
+          }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (text) {
+            content = text;
+            break;
+          }
+        }
+      } catch (err) {
+        console.error(`Gemini ${model} error:`, err?.message || err);
+      }
+    }
+  }
+
+  if (!content) {
+    content =
+      `Most teams treat AI agents as fancy autocomplete.\n\n` +
+      `The real shift is delegating entire operational loops: automated tests, serverless edge deployments, and 1-tap Slack approval gateways.\n\n` +
+      `When your pipeline runs 24/7 in the cloud, you stop babysitting local servers and focus on system architecture.\n\n` +
+      `How are you automating your daily engineering feedback loops?`;
+  }
+
+  return content;
+}
