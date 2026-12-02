@@ -92,8 +92,8 @@ async function publishViaLinkedInOfficial(content) {
   if (!token || !author) {
     return { attempted: false, success: false };
   }
-  if (author.startsWith("urn:li:member:")) {
-    author = author.replace("urn:li:member:", "urn:li:person:");
+  if (author.startsWith("urn:li:person:")) {
+    author = author.replace("urn:li:person:", "urn:li:member:");
   }
 
   const resp = await fetch(LINKEDIN_UGC_URL, {
