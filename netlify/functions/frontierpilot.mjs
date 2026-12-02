@@ -3,6 +3,7 @@
  */
 
 import { OPPORTUNITIES } from "./opportunities_data.mjs";
+import { verifyApiAuth } from "./_publisher.mjs";
 
 export default async (req, context) => {
   const url = new URL(req.url);
@@ -14,8 +15,15 @@ export default async (req, context) => {
       headers: {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Key"
       }
+    });
+  }
+
+  if (!verifyApiAuth(req)) {
+    return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
     });
   }
 

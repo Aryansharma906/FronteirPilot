@@ -12,6 +12,8 @@ import {
   getSiteUrl,
   rejectDraft,
   sendSlackMessage,
+  verifyApiAuth,
+  verifyTapSignature,
 } from "./_publisher.mjs";
 
 const CORS_HEADERS = {
@@ -70,6 +72,16 @@ export default async (req) => {
   if (req.method === "GET" && pathname.endsWith("/approve-tap")) {
     const parts = pathname.split("/").filter(Boolean);
     const draftId = parts[parts.length - 2] || "";
+    const sig = url.searchParams.get("sig") || "";
+    if (!verifyTapSignature(draftId, "approve", sig)) {
+      return htmlTapResponse(
+        "Unauthorized",
+        "🔒 Access Denied",
+        "#ef4444",
+        "Invalid or missing 1-tap signature.",
+        siteUrl
+      );
+    }
     const res = await approveAndPublishDraft(draftId, "Aryan (Mobile 1-Tap)", null, siteUrl);
     const topic = res.draft?.topic || draftId;
     if (res.success) {
@@ -94,6 +106,16 @@ export default async (req) => {
   if (req.method === "GET" && pathname.endsWith("/reject-tap")) {
     const parts = pathname.split("/").filter(Boolean);
     const draftId = parts[parts.length - 2] || "";
+    const sig = url.searchParams.get("sig") || "";
+    if (!verifyTapSignature(draftId, "reject", sig)) {
+      return htmlTapResponse(
+        "Unauthorized",
+        "🔒 Access Denied",
+        "#ef4444",
+        "Invalid or missing 1-tap signature.",
+        siteUrl
+      );
+    }
     const res = await rejectDraft(draftId, "Aryan (Mobile 1-Tap)", siteUrl);
     return htmlTapResponse(
       res.draft?.topic || draftId,
@@ -102,6 +124,11 @@ export default async (req) => {
       "Draft has been archived in Netlify Blobs.",
       siteUrl
     );
+  }
+
+  // All remaining /api/drafts endpoints require Bearer / x-api-key auth
+  if (!verifyApiAuth(req)) {
+    return jsonResponse({ success: false, error: "Unauthorized" }, 401);
   }
 
   // 3. List drafts: GET /api/drafts

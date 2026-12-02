@@ -12,7 +12,7 @@ import {
 
 function verifySlackSignature(rawBody, headers) {
   const signingSecret = getEnv("SLACK_SIGNING_SECRET");
-  if (!signingSecret) return true; // Allow if signing secret not configured yet
+  if (!signingSecret) return false; // Fail-closed: require SLACK_SIGNING_SECRET
 
   const timestamp = headers.get("x-slack-request-timestamp") || "";
   const signature = headers.get("x-slack-signature") || "";

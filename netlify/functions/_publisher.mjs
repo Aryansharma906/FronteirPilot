@@ -2,6 +2,7 @@
  * Shared LinkedIn / Publora publisher, Gemini generator, and Slack Block Kit helpers
  * for Netlify Serverless Functions.
  */
+import crypto from "node:crypto";
 import { getDraftById, updateDraft } from "./_store.mjs";
 
 const PUBLORA_BASE = "https://api.publora.com/api/v1";
@@ -13,6 +14,55 @@ export function getEnv(name) {
     (typeof Netlify !== "undefined" ? Netlify.env?.get(name) : undefined) ||
     ""
   ).trim();
+}
+
+function getAuthSecret() {
+  return getEnv("FRONTIER_MASTER_PIN") || getEnv("HERMES_API_KEY") || "";
+}
+
+export function verifyApiAuth(req) {
+  const expected = getAuthSecret();
+  if (!expected) return false;
+
+  const authHeader = req.headers.get("authorization") || "";
+  if (authHeader.startsWith("Bearer ")) {
+    const token = authHeader.slice(7).trim();
+    const a = Buffer.from(token, "utf8");
+    const b = Buffer.from(expected, "utf8");
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return true;
+    }
+  }
+
+  const hermesKey = getEnv("HERMES_API_KEY");
+  const headerKey = req.headers.get("x-api-key") || "";
+  if (hermesKey && headerKey) {
+    const a = Buffer.from(headerKey, "utf8");
+    const b = Buffer.from(hermesKey, "utf8");
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function signTapAction(draftId, action) {
+  const secret = getEnv("SLACK_SIGNING_SECRET") || getAuthSecret();
+  if (!secret) return "";
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`${action}:${draftId}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+export function verifyTapSignature(draftId, action, sig) {
+  const expected = signTapAction(draftId, action);
+  if (!expected || !sig) return false;
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(sig, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export function getSiteUrl(reqUrl) {
@@ -221,7 +271,7 @@ export function buildSlackApprovalBlocks(draft, siteUrl) {
           text: { type: "plain_text", text: "✅ Approve & Schedule", emoji: true },
           style: "primary",
           value: `approve:${draftId}`,
-          url: `${baseUrl}/api/drafts/${draftId}/approve-tap`,
+          url: `${baseUrl}/api/drafts/${draftId}/approve-tap?sig=${signTapAction(draftId, "approve")}`,
           action_id: "approve_draft",
         },
         {
@@ -229,7 +279,7 @@ export function buildSlackApprovalBlocks(draft, siteUrl) {
           text: { type: "plain_text", text: "❌ Reject", emoji: true },
           style: "danger",
           value: `reject:${draftId}`,
-          url: `${baseUrl}/api/drafts/${draftId}/reject-tap`,
+          url: `${baseUrl}/api/drafts/${draftId}/reject-tap?sig=${signTapAction(draftId, "reject")}`,
           action_id: "reject_draft",
         },
       ],
