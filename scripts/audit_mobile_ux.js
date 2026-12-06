@@ -1,7 +1,9 @@
 const { chromium } = require('playwright');
 const path = require('path');
 
-const ARTIFACTS_DIR = '/Users/aryansharma/.gemini/antigravity/brain/be9c555d-2eed-480c-a588-0af0acb7b799';
+const fs = require('fs');
+const ARTIFACTS_DIR = process.env.ARTIFACTS_DIR || path.join(__dirname, '..', 'testing', 'ux_audit_artifacts');
+fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
 
 async function auditUx() {
   const browser = await chromium.launch({

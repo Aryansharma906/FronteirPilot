@@ -12,8 +12,17 @@ import argparse
 import urllib.request
 import urllib.error
 
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from lib._env import load_env
+
+load_env()
+
 DEFAULT_BASE_URL = os.getenv("FRONTIERPILOT_URL", "https://frontierpilot-studio.netlify.app")
-DEFAULT_API_KEY = os.getenv("HERMES_API_KEY", "hermes_live_frontierpilot_autonomy_9956")
+DEFAULT_API_KEY = os.getenv("HERMES_API_KEY", "")
 
 def make_request(path, method="GET", data=None, api_key=None):
     url = f"{DEFAULT_BASE_URL.rstrip('/')}{path}"
@@ -21,9 +30,10 @@ def make_request(path, method="GET", data=None, api_key=None):
         "Content-Type": "application/json",
         "User-Agent": "HermesAgent/1.0"
     }
-    if api_key or DEFAULT_API_KEY:
-        headers["Authorization"] = f"Bearer {api_key or DEFAULT_API_KEY}"
-        headers["X-Hermes-Key"] = api_key or DEFAULT_API_KEY
+    effective_key = api_key or os.getenv("HERMES_API_KEY", "") or DEFAULT_API_KEY
+    if effective_key:
+        headers["Authorization"] = f"Bearer {effective_key}"
+        headers["X-Hermes-Key"] = effective_key
 
     req_data = json.dumps(data).encode("utf-8") if data else None
     req = urllib.request.Request(url, data=req_data, headers=headers, method=method)

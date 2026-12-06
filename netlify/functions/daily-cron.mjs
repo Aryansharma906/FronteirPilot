@@ -1,8 +1,9 @@
 /**
  * Netlify Scheduled Function: Daily Autonomous LinkedIn Draft & Slack Dispatch.
- * Runs at 04:00 UTC (09:30 AM IST) every day, even when the MacBook is off.
+ * Uses SelfLearningEngine state in Netlify Blobs to select non-repeating topics
+ * and inject learned editorial calibrations into Gemini generation.
  */
-import { prependDraft } from "./_store.mjs";
+import { getDrafts, getLearningState, prependDraft, selectTopicFromLearning } from "./_store.mjs";
 import {
   buildSlackApprovalBlocks,
   generatePostWithGemini,
@@ -22,25 +23,33 @@ const DAILY_TOPICS = [
 ];
 
 export default async () => {
-  const dayIndex = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) % DAILY_TOPICS.length;
-  const topic = DAILY_TOPICS[dayIndex];
+  const [state, drafts] = await Promise.all([getLearningState(), getDrafts()]);
+  const topic = selectTopicFromLearning(DAILY_TOPICS, state, drafts);
   const siteUrl = getSiteUrl();
   const slot = getDefaultScheduleSlot();
 
-  const content = await generatePostWithGemini(topic);
+  // Select top-learned hook formula if available
+  const hooks = Object.entries(state?.weights?.hook_formula || {})
+    .map(([k, w]) => ({ key: k, win: w.alpha / Math.max(1e-6, w.alpha + w.beta) }))
+    .sort((a, b) => b.win - a.win);
+  const hookFormula = hooks[0]?.key || "Direct Contrast";
+
+  const content = await generatePostWithGemini(topic, { hookFormula });
+  const nowIso = new Date().toISOString();
   const draft = {
     id: `draft_${Date.now()}`,
     topic,
-    hookFormula: "Direct Contrast",
-    hook_formula: "Direct Contrast",
-    angle: "Scheduled Daily Edge Generation",
+    hookFormula,
+    hook_formula: hookFormula,
+    angle: "Self-Learning Scheduled Daily Edge Generation",
     content,
     status: "pending_approval",
+    version: 1,
     scheduled_time: slot,
     scheduledTime: slot,
-    createdAt: new Date().toISOString(),
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    createdAt: nowIso,
+    created_at: nowIso,
+    updated_at: nowIso,
     characterCount: content.length,
     char_count: content.length,
   };
@@ -48,14 +57,12 @@ export default async () => {
   await prependDraft(draft);
 
   const blocks = buildSlackApprovalBlocks(draft, siteUrl);
-  const slackRes = await sendSlackMessage(
-    `☀️ *Daily FrontierPilot Draft Ready:* ${topic}`,
-    blocks
-  );
+  const slackRes = await sendSlackMessage(`☀️ *Daily FrontierPilot Draft Ready:* ${topic}`, blocks);
 
   console.log("Daily cron completed:", {
     draftId: draft.id,
     topic,
+    hookFormula,
     slackSent: slackRes.success,
   });
 };

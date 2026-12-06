@@ -35,7 +35,8 @@ def get_db_connection() -> sqlite3.Connection:
 
 def init_database() -> None:
     """Initialize relational schema and seed from JSON files if database is fresh."""
-    with get_db_connection() as conn:
+    conn = get_db_connection()
+    try:
         conn.execute("BEGIN IMMEDIATE")
         
         # 1. Drafts Table
@@ -112,7 +113,39 @@ def init_database() -> None:
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_outbox_status ON outbox_jobs(status)")
-        
+
+        # 5. Self-Learning Events & Bayesian Bandit Weights
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS learning_events (
+                event_id TEXT PRIMARY KEY,
+                domain TEXT NOT NULL,
+                entity_id TEXT,
+                item_key TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                reward REAL NOT NULL DEFAULT 0.0,
+                metadata_json TEXT,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_learning_events_domain ON learning_events(domain, created_at)")
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS learning_weights (
+                domain TEXT NOT NULL,
+                item_key TEXT NOT NULL,
+                alpha REAL NOT NULL DEFAULT 1.0,
+                beta REAL NOT NULL DEFAULT 1.0,
+                pulls INTEGER NOT NULL DEFAULT 0,
+                total_reward REAL NOT NULL DEFAULT 0.0,
+                avg_latency_ms REAL NOT NULL DEFAULT 0.0,
+                last_outcome TEXT,
+                last_used_at TEXT,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (domain, item_key)
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_learning_weights_domain ON learning_weights(domain)")
+
         # Check if seeding needed for drafts
         cur = conn.execute("SELECT COUNT(*) as count FROM drafts")
         draft_count = cur.fetchone()["count"]
@@ -126,6 +159,8 @@ def init_database() -> None:
             _seed_opps_from_json(conn)
 
         conn.commit()
+    finally:
+        conn.close()
 
 
 def _seed_drafts_from_json(conn: sqlite3.Connection) -> None:
@@ -299,8 +334,22 @@ def db_create_draft(
     sync_drafts_to_json_mirror()
     return db_get_draft(draft_id) or {}
 
-    sync_drafts_to_json_mirror()
-    return db_get_draft(draft_id) or {}
+
+def db_delete_draft(draft_id: str) -> bool:
+    """Delete a draft atomically from SQLite WAL and mirror to JSON."""
+    conn = get_db_connection()
+    deleted = False
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        cur = conn.execute("DELETE FROM drafts WHERE id = ?", (draft_id,))
+        deleted = cur.rowcount > 0
+        conn.commit()
+    finally:
+        conn.close()
+
+    if deleted:
+        sync_drafts_to_json_mirror()
+    return deleted
 
 
 def db_update_draft(
@@ -458,6 +507,139 @@ def db_transition_approval(
     sync_drafts_to_json_mirror()
     updated = db_get_draft(draft_id)
     return {"success": True, "draft": updated, "event_id": evt_id}
+
+
+# =============================================================================
+# Self-Learning Event Log & Bayesian Bandit Weight Persistence
+# =============================================================================
+
+def db_record_learning_event(
+    domain: str,
+    item_key: str,
+    outcome: str,
+    reward: float,
+    *,
+    entity_id: Optional[str] = None,
+    latency_ms: Optional[float] = None,
+    metadata: Optional[Dict[str, Any]] = None,
+    event_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Record a learning event and update Bayesian Beta + reward stats atomically."""
+    init_database()
+    evt_id = event_id or f"lrn_{uuid.uuid4().hex[:12]}"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    clamped_reward = max(0.0, float(reward))
+    success_inc = min(1.0, clamped_reward)
+    failure_inc = max(0.0, 1.0 - min(1.0, clamped_reward))
+    meta_str = json.dumps(metadata or {}, ensure_ascii=False)
+
+    conn = get_db_connection()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        if event_id:
+            existing = conn.execute(
+                "SELECT event_id FROM learning_events WHERE event_id = ?", (event_id,)
+            ).fetchone()
+            if existing:
+                conn.rollback()
+                return {"success": True, "idempotent_duplicate": True, "event_id": evt_id}
+
+        conn.execute("""
+            INSERT INTO learning_events (
+                event_id, domain, entity_id, item_key, outcome, reward, metadata_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (evt_id, domain, entity_id, item_key, outcome, clamped_reward, meta_str, now_iso))
+
+        row = conn.execute(
+            "SELECT * FROM learning_weights WHERE domain = ? AND item_key = ?",
+            (domain, item_key),
+        ).fetchone()
+
+        if row:
+            prev_pulls = int(row["pulls"])
+            prev_lat = float(row["avg_latency_ms"] or 0.0)
+            new_pulls = prev_pulls + 1
+            if latency_ms is not None:
+                new_lat = ((prev_lat * prev_pulls) + float(latency_ms)) / new_pulls
+            else:
+                new_lat = prev_lat
+            conn.execute("""
+                UPDATE learning_weights SET
+                    alpha = alpha + ?,
+                    beta = beta + ?,
+                    pulls = ?,
+                    total_reward = total_reward + ?,
+                    avg_latency_ms = ?,
+                    last_outcome = ?,
+                    last_used_at = ?,
+                    updated_at = ?
+                WHERE domain = ? AND item_key = ?
+            """, (
+                success_inc, failure_inc, new_pulls, clamped_reward,
+                new_lat, outcome, now_iso, now_iso, domain, item_key
+            ))
+        else:
+            conn.execute("""
+                INSERT INTO learning_weights (
+                    domain, item_key, alpha, beta, pulls, total_reward,
+                    avg_latency_ms, last_outcome, last_used_at, updated_at
+                ) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
+            """, (
+                domain, item_key, 1.0 + success_inc, 1.0 + failure_inc,
+                clamped_reward, float(latency_ms or 0.0), outcome, now_iso, now_iso
+            ))
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"success": True, "event_id": evt_id, "domain": domain, "item_key": item_key}
+
+
+def db_get_learning_weights(domain: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Return learned bandit weights, optionally filtered by domain."""
+    init_database()
+    conn = get_db_connection()
+    try:
+        if domain:
+            cur = conn.execute(
+                "SELECT * FROM learning_weights WHERE domain = ? ORDER BY (alpha / (alpha + beta)) DESC, pulls DESC",
+                (domain,),
+            )
+        else:
+            cur = conn.execute(
+                "SELECT * FROM learning_weights ORDER BY domain, (alpha / (alpha + beta)) DESC, pulls DESC"
+            )
+        return [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def db_list_learning_events(domain: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+    """Return recent learning events."""
+    init_database()
+    conn = get_db_connection()
+    try:
+        if domain:
+            cur = conn.execute(
+                "SELECT * FROM learning_events WHERE domain = ? ORDER BY created_at DESC LIMIT ?",
+                (domain, limit),
+            )
+        else:
+            cur = conn.execute(
+                "SELECT * FROM learning_events ORDER BY created_at DESC LIMIT ?",
+                (limit,),
+            )
+        rows = []
+        for r in cur.fetchall():
+            d = dict(r)
+            try:
+                d["metadata"] = json.loads(d.get("metadata_json") or "{}")
+            except Exception:
+                d["metadata"] = {}
+            rows.append(d)
+        return rows
+    finally:
+        conn.close()
 
 
 # Initialize tables upon module import

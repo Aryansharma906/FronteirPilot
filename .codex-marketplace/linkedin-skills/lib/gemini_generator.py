@@ -3,7 +3,8 @@
 Uses Google Gemini models to generate viral, humanized LinkedIn posts
 following the repository's 2026 hook formulas (F01-F20) and voice rules.
 Combines Vaibhav Sisinty's viral growth storytelling with senior software
-engineer technical depth.
+engineer technical depth, plus self-learning prompt calibration and
+model-reliability routing.
 """
 from __future__ import annotations
 
@@ -24,12 +25,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Circuit breaker state: tracks temporarily disabled models (timestamp when opened)
 _CIRCUIT_OPEN_MODELS: dict[str, float] = {}
-CIRCUIT_COOLDOWN_SECONDS = 180  # 3 minutes cooldown for exhausted models
+CIRCUIT_COOLDOWN_SECONDS = 180  # 3 minutes cooldown for exhausted/missing models
 
-# Models to attempt in order of capability (Pro subscription - latest 2026 models)
+# Active 2026 Gemini models in priority order (configurable via GEMINI_MODEL env var)
 CANDIDATE_MODELS = [
-    "gemini-4-hydrogen",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
     "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-4-hydrogen",
     "gemini-4-carbon",
 ]
 
@@ -37,15 +41,15 @@ CANDIDATE_MODELS = [
 @dataclass
 class GeminiModelFailure:
     model: str
-    kind: Literal["rate_limit_transient", "quota_exhausted", "overloaded", "timeout", "auth_error", "unknown"]
+    kind: Literal["rate_limit_transient", "quota_exhausted", "overloaded", "timeout", "auth_error", "not_found", "parse_error", "unknown"]
     message: str
     retryable: bool = False
 
+
 GEMINI_SYSTEM_PROMPT = """You are an elite ghostwriter and technical thinker for Aryan Sharma (Senior Software Engineer & AI Systems Architect) on LinkedIn.
-You operate with the cognitive competence, analytical depth, and prose precision of Claude 3.7 Sonnet / Fable 5.1.
 
 COGNITIVE & REASONING STANDARD:
-1. Analytical Depth: Never stay at the surface. Dissect the invisible mechanics—unit economics, distributed systems trade-offs, vector math, memory bandwidth, latency budgets, and human organizational psychology.
+1. Analytical Depth: Never stay at the surface. Dissect the invisible mechanics: unit economics, distributed systems trade-offs, vector math, memory bandwidth, latency budgets, and human organizational psychology.
 2. Uncompromising Density: Every sentence must either introduce a concrete receipt, advance a mechanical insight, or escalate narrative tension. Zero fluff, zero filler phrases ("let's be honest", "here is the thing", "the truth is").
 3. Cadence & Tone: Organic, authoritative, conversational yet razor-sharp. Varied sentence lengths, rhythmic pacing, and natural intellectual gravity.
 4. Tri-Voice Fusion:
@@ -59,18 +63,12 @@ CRITICAL VOICE & ALGORITHM RULES:
 3. Formatting: Short paragraphs (1-2 sentences), white space for mobile scannability.
 4. Content: Use concrete numbers, real trade-offs, named entities, and zero generic motivational fluff.
 5. Opening Hook: First 2-3 lines must create high curiosity or contrast before the "see more" cutoff.
-6. Ending: End with a specific, punchy discussion question or a definitive conclusion—never a dead prompt like "What do you think?".
+6. Ending: End with a specific, punchy discussion question or a definitive conclusion, never a dead prompt like "What do you think?".
 7. THE VAIBHAV SISINTY PROTOCOL FOR MACRO, GEOPOLITICAL & SENSITIVE TOPICS:
-   - Learn how Vaibhav Sisinty addresses macro events: He NEVER preaches, judges, or takes ideological sides. He translates the event into:
-     * "What does this mean for your business / startup?"
-     * "The exact playbook / checklist to de-risk your operations."
-     * "A breakdown of the numbers, logistics, and supply chain realities."
-   - Structure for these topics (Vaibhav Style):
-     1. High-tension, calm, objective opening (e.g. "Most founders are ignoring what happened in global shipping yesterday. Here is why it matters:")
-     2. 3-4 bullet points breaking down the real mechanical impact (cost per container, delivery lead times, chip supply delays)
-     3. The founder/builder takeaway: Actionable steps you can control (diversifying suppliers, local caching, resilient architecture)
-     4. Conclude with an empowering, thoughtful question about risk management.
-   - Absolutely zero hot takes, zero outrage, and zero ideological virtue-signaling. 100% objective, educational, and high-status value.
+   - Never preach, judge, or take ideological sides. Translate the event into:
+     * What does this mean for builders, engineers, and startups?
+     * Concrete operational checklists and risk mitigations.
+     * Numbers, logistics, and supply-chain realities.
 
 Return ONLY valid JSON matching this schema:
 {
@@ -83,7 +81,7 @@ Return ONLY valid JSON matching this schema:
 
 
 def _clean_json_text(raw_text: str) -> str:
-    """Strip markdown code fence if present."""
+    """Strip markdown code fences and isolate JSON payload if wrapped in prose."""
     text = raw_text.strip()
     if text.startswith("```"):
         lines = text.splitlines()
@@ -92,6 +90,10 @@ def _clean_json_text(raw_text: str) -> str:
         if lines and lines[-1].startswith("```"):
             lines = lines[:-1]
         text = "\n".join(lines).strip()
+    if not (text.startswith("{") or text.startswith("[")):
+        obj_match = re.search(r"(\{.*\})", text, flags=re.S)
+        if obj_match:
+            return obj_match.group(1).strip()
     return text
 
 
@@ -124,11 +126,63 @@ def _scrub_voice_blacklist(text: str) -> str:
         (r"\bultimately\b", "in the end"),
         (r"\bparadigm\b", "model"),
         (r"\bin today's fast-paced world\b", "today"),
+        (r"\btapestry\b", "mix"),
+        (r"\blandscape\b", "market"),
+        (r"\becosystem\b", "stack"),
+        (r"\brealm\b", "area"),
+        (r"\bnavigate\b", "handle"),
+        (r"\bunlock\b", "open up"),
+        (r"\bfacilitate\b", "support"),
+        (r"\bcrucially\b", "above all"),
+        (r"\bnotably\b", "specifically"),
     ]
     scrubbed = text
     for pattern, repl in replacements:
         scrubbed = re.sub(pattern, repl, scrubbed, flags=re.IGNORECASE)
+
+    # Cap em dashes (—) at max 1 per post
+    parts = scrubbed.split("—")
+    if len(parts) > 2:
+        scrubbed = parts[0] + "—" + ", ".join(p.strip() for p in parts[1:])
     return scrubbed
+
+
+def get_candidate_models(preferred_model: Optional[str] = None) -> list[str]:
+    """Build ordered Gemini model cascade guided by env config and self-learning telemetry."""
+    base: list[str] = []
+    env_model = os.getenv("GEMINI_MODEL", "").strip()
+    for m in (preferred_model, env_model, *CANDIDATE_MODELS):
+        if m and m not in base:
+            base.append(m)
+    try:
+        from lib.self_learning import SelfLearningEngine
+        ranked = SelfLearningEngine().ranked_models(base)
+        if preferred_model and preferred_model in ranked:
+            ranked.remove(preferred_model)
+            ranked.insert(0, preferred_model)
+        return ranked
+    except Exception:
+        return base
+
+
+def _record_model_telemetry(
+    model_name: str,
+    ok: bool,
+    latency_ms: float = 0.0,
+    status_code: Optional[int] = None,
+    error: Optional[str] = None,
+) -> None:
+    try:
+        from lib.self_learning import SelfLearningEngine
+        SelfLearningEngine().record_model_outcome(
+            model_name,
+            ok,
+            latency_ms=latency_ms,
+            status_code=status_code,
+            error=error,
+        )
+    except Exception:
+        pass
 
 
 def generate_post_with_gemini(
@@ -137,7 +191,7 @@ def generate_post_with_gemini(
     hook_preference: Optional[str] = None,
     style: Optional[str] = None,
     instructions: Optional[str] = None,
-    length_preset: str = "long",  # "long" (~1,300-2,000 chars) or "standard" (~900-1,300 chars)
+    length_preset: str = "long",  # "long" (~1,300-1,900 chars) or "standard" (~900-1,300 chars)
     api_key: Optional[str] = None,
     preferred_model: Optional[str] = None,
 ) -> Optional[dict[str, Any]]:
@@ -148,7 +202,7 @@ def generate_post_with_gemini(
     if not key:
         return None
 
-    # Construct prompt instructions
+    # Construct prompt instructions enriched with learned preferences
     user_instruction = f"Topic / Idea: {topic}\n"
     if hook_preference:
         user_instruction += f"Hook Formula Preference: {hook_preference}\n"
@@ -156,6 +210,14 @@ def generate_post_with_gemini(
         user_instruction += f"Style / Angle Preference: {style}\n"
     if instructions:
         user_instruction += f"Special Instructions / Context: {instructions}\n"
+
+    try:
+        from lib.self_learning import SelfLearningEngine
+        learned_guidance = SelfLearningEngine().build_prompt_guidance()
+        if learned_guidance:
+            user_instruction += f"\n{learned_guidance}\n"
+    except Exception:
+        pass
 
     if length_preset == "long":
         user_instruction += (
@@ -165,16 +227,11 @@ def generate_post_with_gemini(
     else:
         user_instruction += "Target length: 900 to 1,300 characters. Keep it punchy and focused."
 
-    models_to_try = []
-    if preferred_model:
-        models_to_try.append(preferred_model)
-    for m in CANDIDATE_MODELS:
-        if m not in models_to_try:
-            models_to_try.append(m)
-
+    models_to_try = get_candidate_models(preferred_model)
+    failures: list[GeminiModelFailure] = []
     now = time.time()
+
     for model_name in models_to_try:
-        # Check circuit breaker
         if model_name in _CIRCUIT_OPEN_MODELS:
             if now - _CIRCUIT_OPEN_MODELS[model_name] < CIRCUIT_COOLDOWN_SECONDS:
                 continue
@@ -182,25 +239,26 @@ def generate_post_with_gemini(
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={key}"
         payload = {
+            "system_instruction": {"parts": [{"text": GEMINI_SYSTEM_PROMPT}]},
             "contents": [
                 {
                     "role": "user",
-                    "parts": [
-                        {"text": GEMINI_SYSTEM_PROMPT},
-                        {"text": user_instruction},
-                    ],
+                    "parts": [{"text": user_instruction}],
                 }
             ],
             "generationConfig": {
                 "temperature": 0.7,
+                "maxOutputTokens": 2048,
                 "responseMimeType": "application/json",
             },
         }
 
-        # Bounded attempt loop for transient errors
         for attempt in range(2):
+            t0 = time.time()
             try:
-                resp = requests.post(url, json=payload, timeout=12)
+                resp = requests.post(url, json=payload, timeout=15)
+                dt_ms = round((time.time() - t0) * 1000, 1)
+
                 if resp.status_code == 200:
                     data = resp.json()
                     candidates = data.get("candidates", [])
@@ -209,35 +267,60 @@ def generate_post_with_gemini(
                         raw_text = parts[0].get("text", "") if parts else ""
                         cleaned = _clean_json_text(raw_text)
                         parsed = json.loads(cleaned)
-                        if isinstance(parsed, dict) and "content" in parsed and parsed["content"].strip():
-                            parsed["content"] = _scrub_voice_blacklist(parsed["content"])
+                        if isinstance(parsed, dict) and str(parsed.get("content", "")).strip():
+                            parsed["content"] = _scrub_voice_blacklist(str(parsed["content"]))
+                            parsed.setdefault("model_used", model_name)
+                            _record_model_telemetry(model_name, True, latency_ms=dt_ms, status_code=200)
                             return parsed
+                    failures.append(GeminiModelFailure(model_name, "parse_error", "Empty/invalid JSON content"))
+                    _record_model_telemetry(model_name, False, latency_ms=dt_ms, status_code=200, error="Empty/invalid JSON")
+                    break
 
                 if resp.status_code == 429:
                     err_msg = resp.text.lower()
                     if "quota" in err_msg or "exhausted" in err_msg:
-                        # Daily or allocation quota exhausted: open circuit immediately
                         _CIRCUIT_OPEN_MODELS[model_name] = time.time()
+                        failures.append(GeminiModelFailure(model_name, "quota_exhausted", resp.text[:160]))
+                        _record_model_telemetry(model_name, False, latency_ms=dt_ms, status_code=429, error="quota_exhausted")
                         break
-                    # Transient RPM rate limit: short backoff with jitter on first attempt
                     if attempt == 0:
-                        delay = 0.5 + random.uniform(0.1, 0.4)
-                        time.sleep(delay)
+                        time.sleep(0.5 + random.uniform(0.1, 0.4))
                         continue
+                    failures.append(GeminiModelFailure(model_name, "rate_limit_transient", resp.text[:160], retryable=True))
+                    _record_model_telemetry(model_name, False, latency_ms=dt_ms, status_code=429, error="rate_limit")
                     break
 
                 if resp.status_code == 503 and attempt == 0:
-                    # Model overloaded: brief retry
                     time.sleep(0.5 + random.uniform(0.1, 0.3))
                     continue
 
-                # 404 or other non-retryable status
+                if resp.status_code in (401, 403):
+                    failures.append(GeminiModelFailure(model_name, "auth_error", f"HTTP {resp.status_code}"))
+                    _record_model_telemetry(model_name, False, latency_ms=dt_ms, status_code=resp.status_code, error="auth_error")
+                    break
+
+                if resp.status_code == 404:
+                    _CIRCUIT_OPEN_MODELS[model_name] = time.time()
+                    failures.append(GeminiModelFailure(model_name, "not_found", f"HTTP 404 for {model_name}"))
+                    _record_model_telemetry(model_name, False, latency_ms=dt_ms, status_code=404, error="model_not_found")
+                    break
+
+                failures.append(GeminiModelFailure(model_name, "unknown", f"HTTP {resp.status_code}: {resp.text[:120]}"))
+                _record_model_telemetry(model_name, False, latency_ms=dt_ms, status_code=resp.status_code, error=resp.text[:120])
                 break
             except requests.exceptions.Timeout:
-                # Socket timeout: do not re-attempt expensive model, break to fallback
+                dt_ms = round((time.time() - t0) * 1000, 1)
+                failures.append(GeminiModelFailure(model_name, "timeout", "Request timed out"))
+                _record_model_telemetry(model_name, False, latency_ms=dt_ms, error="timeout")
                 break
-            except Exception:
+            except Exception as exc:
+                dt_ms = round((time.time() - t0) * 1000, 1)
+                failures.append(GeminiModelFailure(model_name, "unknown", str(exc)[:160]))
+                _record_model_telemetry(model_name, False, latency_ms=dt_ms, error=str(exc)[:160])
                 break
+
+    if failures:
+        summary = "; ".join(f"{f.model}={f.kind}" for f in failures[:4])
+        print(f"[GeminiGenerator] All candidate models failed ({summary})", flush=True)
 
     return None
-

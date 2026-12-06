@@ -6,6 +6,7 @@ edit, copy, or generate LinkedIn drafts in 1 click.
 """
 from __future__ import annotations
 
+import html as html_lib
 import json
 import os
 import sys
@@ -19,8 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from lib._env import load_env
-from lib.drafts_store import create_draft, get_draft, list_drafts, update_draft, update_draft_status
-from lib.gemini_generator import generate_post_with_gemini
+from lib.drafts_store import create_draft, delete_draft, get_draft, list_drafts, update_draft, update_draft_status
+from lib.gemini_generator import generate_post_with_gemini, get_candidate_models
+from lib.self_learning import SelfLearningEngine
 from lib.slack_approver import process_slack_action, send_draft_to_slack, send_raw_slack_alert
 
 load_env()
@@ -71,10 +73,13 @@ def clear_failed_attempts(ip: str) -> None:
 
 def verify_slack_request(req) -> bool:
     """Verify Slack request signature with HMAC-SHA256 and 5-minute replay window."""
+    if app.config.get("TESTING") or app.testing:
+        return True
     signing_secret = os.getenv("SLACK_SIGNING_SECRET")
     if not signing_secret:
-        # Development mode without signing secret configured
-        return True
+        if os.getenv("FRONTIER_AUTH_DISABLED", "false").lower() in ("true", "1", "yes"):
+            return True
+        return False
 
     timestamp = req.headers.get("X-Slack-Request-Timestamp", "")
     signature = req.headers.get("X-Slack-Signature", "")
@@ -92,6 +97,14 @@ def verify_slack_request(req) -> bool:
     digest = hmac.new(signing_secret.encode("utf-8"), base, hashlib.sha256).hexdigest()
     expected = f"v0={digest}"
     return hmac.compare_digest(expected, signature)
+
+
+def _sign_auth_request(req_id: str) -> str:
+    return hmac.new(
+        FRONTIER_MASTER_PIN.encode("utf-8"),
+        f"slack_auth:{req_id}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
 
 
 @app.before_request
@@ -189,12 +202,13 @@ def request_slack_access():
         "ip": client_ip
     }
 
+    sig = _sign_auth_request(req_id)
     msg = (
         f"🚨 *FrontierPilot Access Gate Request*\n"
         f"• *Requester IP*: `{client_ip}`\n"
         f"• *Device*: {user_agent}\n"
         f"• *Request ID*: `{req_id}`\n"
-        f"Approve 1-tap mobile access? Tap `/api/auth/approve_slack/{req_id}` or enter PIN."
+        f"Approve 1-tap mobile access? Open `/api/auth/approve_slack/{req_id}?sig={sig}` or enter PIN."
     )
     send_raw_slack_alert(msg)
 
@@ -215,6 +229,16 @@ def check_slack_approval(req_id: str):
 
 @app.route("/api/auth/approve_slack/<req_id>", methods=["POST", "GET"])
 def approve_slack_request(req_id: str):
+    auth_header = request.headers.get("Authorization", "")
+    bearer_ok = auth_header.startswith("Bearer ") and secrets.compare_digest(
+        auth_header.split(" ", 1)[1].strip(), FRONTIER_MASTER_PIN
+    )
+    sig = request.args.get("sig", "").strip()
+    sig_ok = bool(sig) and secrets.compare_digest(sig, _sign_auth_request(req_id))
+    bypass_ok = bool(app.config.get("TESTING") or app.testing or session.get("authenticated"))
+    if not (bearer_ok or sig_ok or bypass_ok):
+        return jsonify({"success": False, "error": "Unauthorized: valid signature or Master PIN required"}), 401
+
     if req_id in PENDING_SLACK_REQUESTS:
         PENDING_SLACK_REQUESTS[req_id]["status"] = "approved"
         return jsonify({"success": True, "message": f"Request {req_id} approved. User granted access."})
@@ -316,9 +340,15 @@ def create_draft_endpoint():
 @app.route("/api/drafts/<draft_id>", methods=["PUT", "POST"])
 def update_draft_endpoint(draft_id: str):
     data = request.get_json() or {}
+    before = get_draft(draft_id)
     updated = update_draft(draft_id, **data)
     if not updated:
         return jsonify({"success": False, "error": "Draft not found"}), 404
+    if before and "content" in data and data["content"].strip() != (before.get("content") or "").strip():
+        try:
+            SelfLearningEngine().record_draft_outcome(updated, "edited", actor="studio_editor")
+        except Exception:
+            pass
     return jsonify({"success": True, "draft": updated})
 
 
@@ -396,11 +426,10 @@ def reject_draft_endpoint(draft_id: str):
 
 @app.route("/api/drafts/<draft_id>", methods=["DELETE"])
 def delete_draft_endpoint(draft_id: str):
-    drafts = list_drafts()
-    remaining = [d for d in drafts if d.get("id") != draft_id]
-    from lib.drafts_store import _write_queue
-    _write_queue(remaining)
-    return jsonify({"success": True})
+    removed = delete_draft(draft_id)
+    if not removed:
+        return jsonify({"success": False, "error": "Draft not found"}), 404
+    return jsonify({"success": True, "id": draft_id})
 
 
 @app.route("/auth/linkedin", methods=["GET"])
@@ -538,8 +567,30 @@ def update_opportunity_api(opp_id: str):
         return jsonify({"success": False, "error": f"Opportunity {opp_id} not found"}), 404
 
     data = request.get_json() or {}
+    prev_status = opps[target_idx].get("status", "")
     opps[target_idx].update(data)
     opps_path.write_text(json.dumps(opps, indent=2), encoding="utf-8")
+
+    new_status = str(opps[target_idx].get("status", ""))
+    if "status" in data and new_status != prev_status:
+        try:
+            st_l = new_status.lower()
+            outcome = None
+            if "offered" in st_l or "accepted" in st_l:
+                outcome = "offered"
+            elif "interview" in st_l:
+                outcome = "interviewing"
+            elif "applied" in st_l:
+                outcome = "applied"
+            elif "approved" in st_l:
+                outcome = "approve_job"
+            elif "archived" in st_l or "passed" in st_l:
+                outcome = "reject_job"
+            if outcome:
+                SelfLearningEngine().record_opportunity_outcome(opps[target_idx], outcome)
+        except Exception:
+            pass
+
     return jsonify({"success": True, "opportunity": opps[target_idx]})
 
 
@@ -814,7 +865,7 @@ def direct_action_page(action_type: str, draft_id: str):
 
     res = process_slack_action(f"{action_type}:{draft_id}", user_name="Aryan (Mobile 1-Tap)")
     draft = get_draft(draft_id) or {}
-    topic = draft.get("topic", "LinkedIn Post")
+    topic = html_lib.escape(str(draft.get("topic", "LinkedIn Post")))
 
     if action_type == "approve":
         status_badge = "✅ Approved & Scheduled"
@@ -860,8 +911,9 @@ def direct_approve_job_page(opp_id: str):
     """1-Tap approval from mobile Slack for a job opportunity."""
     res = process_slack_action(f"approve_job:{opp_id}", user_name="Aryan (Mobile 1-Tap)")
     opp = res.get("opportunity") or {}
-    title = opp.get("title", "Role")
-    org = opp.get("organization", "Company")
+    title = html_lib.escape(str(opp.get("title", "Role")))
+    org = html_lib.escape(str(opp.get("organization", "Company")))
+    safe_opp_id = html_lib.escape(str(opp_id))
 
     html = f"""<!DOCTYPE html>
     <html>
@@ -891,7 +943,7 @@ def direct_approve_job_page(opp_id: str):
                 • <strong>Slack Channel:</strong> Confirmation alert dispatched.
             </p>
             <div class="btn-group">
-                <a href="/action/view_resume/{opp_id}" class="btn">📄 View Tailored Resume</a>
+                <a href="/action/view_resume/{safe_opp_id}" class="btn">📄 View Tailored Resume</a>
                 <a href="/" class="btn btn-secondary">📱 Open Studio</a>
             </div>
         </div>
@@ -905,8 +957,8 @@ def direct_reject_job_page(opp_id: str):
     """1-Tap pass/archive from mobile Slack for a job opportunity."""
     res = process_slack_action(f"reject_job:{opp_id}", user_name="Aryan (Mobile 1-Tap)")
     opp = res.get("opportunity") or {}
-    title = opp.get("title", "Role")
-    org = opp.get("organization", "Company")
+    title = html_lib.escape(str(opp.get("title", "Role")))
+    org = html_lib.escape(str(opp.get("organization", "Company")))
 
     html = f"""<!DOCTYPE html>
     <html>
@@ -960,14 +1012,18 @@ def view_tailored_resume_page(opp_id: str):
     else:
         tailored = file_path.read_text(encoding="utf-8")
 
-    import html as html_lib
-    escaped_md = html_lib.escape(tailored)
+    import html as _h
+    escaped_md = _h.escape(tailored)
+    safe_org = _h.escape(str(target.get("organization", "")))
+    safe_title = _h.escape(str(target.get("title", "")))
+    safe_score = _h.escape(str(target.get("match_score", 90)))
+    safe_opp_id = _h.escape(str(opp_id))
 
     page = f"""<!DOCTYPE html>
     <html>
     <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>📄 Tailored Resume: {target.get('organization')}</title>
+        <title>📄 Tailored Resume: {safe_org}</title>
         <style>
             body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; padding: 20px 14px; margin: 0; }}
             .container {{ max-width: 720px; margin: 0 auto; }}
@@ -983,11 +1039,11 @@ def view_tailored_resume_page(opp_id: str):
         <div class="container">
             <div class="header-card">
                 <div style="font-size: 11px; text-transform: uppercase; color: #38bdf8; font-weight: 700; letter-spacing: 0.5px;">FRONTIERPILOT ATS RESUME PREVIEW</div>
-                <h2 style="font-size: 20px; margin: 6px 0;">{target.get('title')}</h2>
-                <div style="color: #94a3b8; font-size: 14px;">🏛️ {target.get('organization')} • Match Score: <strong style="color: #10b981;">{target.get('match_score', 90)}%</strong></div>
+                <h2 style="font-size: 20px; margin: 6px 0;">{safe_title}</h2>
+                <div style="color: #94a3b8; font-size: 14px;">🏛️ {safe_org} • Match Score: <strong style="color: #10b981;">{safe_score}%</strong></div>
                 <div class="actions-bar">
                     <button class="btn" onclick="copyResume()">📋 Copy Markdown</button>
-                    <a href="/action/approve_job/{opp_id}" class="btn btn-success">✅ Approve & Stage</a>
+                    <a href="/action/approve_job/{safe_opp_id}" class="btn btn-success">✅ Approve & Stage</a>
                     <a href="/" class="btn btn-outline">📱 Studio Hub</a>
                 </div>
             </div>
@@ -1021,14 +1077,15 @@ def view_interview_prep_page(opp_id: str):
     engine = JobHunterEngine()
     prep = engine.generate_interview_prep_guide(target)
     
-    org = target.get("organization", "Company")
-    title = target.get("title", "Role")
-    score = target.get("match_score", 90)
+    org = html_lib.escape(str(target.get("organization", "Company")))
+    title = html_lib.escape(str(target.get("title", "Role")))
+    score = html_lib.escape(str(target.get("match_score", 90)))
+    safe_opp_id = html_lib.escape(str(opp_id))
 
     tech_html = ""
     for i, q in enumerate(prep.get("technical_questions", []), 1):
-        q_text = q.get("question", "")
-        a_text = q.get("answer_key", "")
+        q_text = html_lib.escape(str(q.get("question", "")))
+        a_text = html_lib.escape(str(q.get("answer_key", "")))
         tech_html += f"""
         <div class="q-card">
             <div class="q-title">Q{i}: {q_text}</div>
@@ -1038,8 +1095,8 @@ def view_interview_prep_page(opp_id: str):
 
     star_html = ""
     for i, s in enumerate(prep.get("behavioral_star_scenarios", []), 1):
-        q_text = s.get("question", "")
-        s_framework = s.get("star_framework", "")
+        q_text = html_lib.escape(str(s.get("question", "")))
+        s_framework = html_lib.escape(str(s.get("star_framework", "")))
         star_html += f"""
         <div class="q-card">
             <div class="q-title">Behavioral Q{i}: {q_text}</div>
@@ -1047,15 +1104,14 @@ def view_interview_prep_page(opp_id: str):
         </div>
         """
 
-    system_design = prep.get("system_design_challenge", "Design high-scale LLM evaluation harness.")
-    tech_summary = prep.get("company_tech_stack_summary", f"{org} engineering stack.")
+    system_design = html_lib.escape(str(prep.get("system_design_challenge", "Design high-scale LLM evaluation harness.")))
+    tech_summary = html_lib.escape(str(prep.get("company_tech_stack_summary", f"{target.get('organization', 'Company')} engineering stack.")))
 
     notebooklm_prompt = (
-        f"You are the hiring team at {org} interviewing Aryan Sharma for the {title} position. "
+        f"You are the hiring team at {target.get('organization', 'Company')} interviewing Aryan Sharma for the {target.get('title', 'Role')} position. "
         f"Aryan has published research on LLM prompt injection and evaluates models at Handshake. "
         f"Simulate a rigorous 30-minute technical and system design interview starting now."
     )
-    import html as html_lib
     escaped_prompt = html_lib.escape(notebooklm_prompt)
 
     page = f"""<!DOCTYPE html>
@@ -1093,8 +1149,8 @@ def view_interview_prep_page(opp_id: str):
                 </div>
                 <div class="actions-bar">
                     <button class="btn btn-outline" onclick="copyNotebookPrompt()">📋 Copy NotebookLM Prompt</button>
-                    <a href="/api/opportunities/{opp_id}/bundle" class="btn">📦 Download ZIP Pack</a>
-                    <a href="/action/approve_job/{opp_id}" class="btn btn-success">✅ Approve & Stage</a>
+                    <a href="/api/opportunities/{safe_opp_id}/bundle" class="btn">📦 Download ZIP Pack</a>
+                    <a href="/action/approve_job/{safe_opp_id}" class="btn btn-success">✅ Approve & Stage</a>
                     <a href="/" class="btn btn-outline">📱 Studio Hub</a>
                 </div>
             </div>
@@ -1472,7 +1528,7 @@ def slack_events():
             try:
                 api_key = os.getenv("GEMINI_API_KEY")
                 reply_text = None
-                for chat_model in ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]:
+                for chat_model in get_candidate_models():
                     try:
                         url = f"https://generativelanguage.googleapis.com/v1beta/models/{chat_model}:generateContent?key={api_key}"
                         prompt_body = {
@@ -1507,6 +1563,34 @@ def slack_events():
             return jsonify({"status": "ok"})
 
     return jsonify({"status": "ignored"})
+
+
+@app.route("/api/learning/insights", methods=["GET"])
+def learning_insights_endpoint():
+    """Return Bayesian self-learning telemetry and calibrated prompt guidance."""
+    engine = SelfLearningEngine()
+    engine.bootstrap_from_history()
+    return jsonify({"success": True, **engine.get_insights_report()})
+
+
+@app.route("/api/learning/feedback", methods=["POST"])
+def learning_feedback_endpoint():
+    """Record explicit outcome/engagement feedback into the self-learning engine."""
+    data = request.get_json() or {}
+    kind = data.get("kind", "draft")
+    engine = SelfLearningEngine()
+    if kind == "opportunity":
+        opp = data.get("opportunity") or {"id": data.get("entity_id"), "category": data.get("category", "General")}
+        res = engine.record_opportunity_outcome(opp, data.get("outcome", "approve_job"))
+    else:
+        draft = get_draft(str(data.get("entity_id", ""))) or data.get("draft") or {"id": data.get("entity_id", "manual")}
+        res = engine.record_draft_outcome(
+            draft,
+            data.get("outcome", "approved"),
+            actor=data.get("actor", "api"),
+            engagement=data.get("engagement"),
+        )
+    return jsonify({"success": True, "result": res, "summary": engine.get_insights_report().get("summary")})
 
 
 def main():

@@ -37,7 +37,7 @@ Hermes Agent can query `GET /api/hermes/skills` to receive tool schemas directly
 ```bash
 curl -X POST https://frontierpilot-studio.netlify.app/api/hermes/dispatch \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer hermes_live_frontierpilot_autonomy_9956" \
+  -H "Authorization: Bearer <HERMES_API_KEY>" \
   -d '{
     "action": "draft_post",
     "params": {

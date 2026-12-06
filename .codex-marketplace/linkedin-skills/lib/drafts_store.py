@@ -7,10 +7,12 @@ from pathlib import Path
 from typing import Any, List, Optional
 from lib.database import (
     db_create_draft,
+    db_delete_draft,
     db_get_draft,
     db_list_drafts,
     db_update_draft,
     db_transition_approval,
+    sync_drafts_to_json_mirror,
     DRAFTS_JSON,
 )
 
@@ -49,13 +51,22 @@ def list_drafts(status: Optional[str] = None) -> list[dict[str, Any]]:
     return db_list_drafts(status)
 
 
+def delete_draft(draft_id: str) -> bool:
+    """Delete a draft by ID from SQLite WAL and JSON mirror."""
+    return db_delete_draft(draft_id)
+
+
 def _read_queue() -> list[dict[str, Any]]:
     return db_list_drafts()
 
 
 def _write_queue(drafts: list[dict[str, Any]]) -> None:
-    # Mirror sync helper for test harnesses
-    pass
+    """Reconcile deletions/writes against SQLite WAL for legacy callers."""
+    existing_ids = {d.get("id") for d in db_list_drafts() if d.get("id")}
+    keep_ids = {d.get("id") for d in drafts if isinstance(d, dict) and d.get("id")}
+    for removed_id in existing_ids - keep_ids:
+        db_delete_draft(removed_id)
+    sync_drafts_to_json_mirror()
 
 
 def update_draft_status(

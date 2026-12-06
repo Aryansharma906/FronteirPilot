@@ -648,6 +648,15 @@ class FrontierPilotIntegrator:
         self.opps_path.parent.mkdir(parents=True, exist_ok=True)
         self.opps_path.write_text(json.dumps(opps, indent=2), encoding="utf-8")
 
+    def get_ranked_opportunities(self) -> List[Dict[str, Any]]:
+        """Load tracked opportunities re-ranked by SelfLearningEngine career affinity."""
+        opps = self.load_opportunities()
+        try:
+            from lib.self_learning import SelfLearningEngine
+            return SelfLearningEngine().rerank_opportunities(opps)
+        except Exception:
+            return opps
+
     # =========================================================================
     # 1. Google Gemini AI Engine: Scoring & Tailoring
     # =========================================================================
@@ -674,7 +683,8 @@ Evaluate the candidate and return a JSON object with:
 3. "gaps_or_growth_areas": list of 1-3 minor gaps or areas to emphasize in the application.
 4. "executive_summary": 2-sentence tactical recommendation for the tailored proposal.
 """
-        models = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]
+        from lib.gemini_generator import _clean_json_text, get_candidate_models
+        models = get_candidate_models()
         for model in models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self.gemini_key}"
             payload = {
@@ -683,11 +693,11 @@ Evaluate the candidate and return a JSON object with:
             }
 
             try:
-                r = requests.post(url, json=payload, timeout=8)
+                r = requests.post(url, json=payload, timeout=10)
                 if r.status_code == 200:
                     result = r.json()
                     text = result["candidates"][0]["content"]["parts"][0]["text"]
-                    return json.loads(text)
+                    return json.loads(_clean_json_text(text))
             except Exception as e:
                 print(f"Gemini scoring fallback ({model}): {e}")
 
@@ -1080,7 +1090,12 @@ Evaluate the candidate and return a JSON object with:
 
         # Dispatch Slack Notification
         if self.slack_webhook:
-            base_url = os.getenv("NGROK_PUBLIC_URL") or os.getenv("STUDIO_BASE_URL", "http://127.0.0.1:5050")
+            base_url = (
+                os.getenv("STUDIO_URL")
+                or os.getenv("FRONTIERPILOT_URL")
+                or os.getenv("NGROK_PUBLIC_URL")
+                or os.getenv("STUDIO_BASE_URL", "https://frontierpilot-studio.netlify.app")
+            ).rstrip("/")
             blocks = [
                 {
                     "type": "header",

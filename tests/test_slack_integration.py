@@ -1,12 +1,15 @@
 """Tests for Slack approval workflow and drafts queue."""
 from __future__ import annotations
 
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import lib.database
 import lib.drafts_store
+import lib.self_learning
 from lib.drafts_store import (
     create_draft,
     get_draft,
@@ -19,18 +22,27 @@ from lib.slack_approver import (
 )
 
 
-TEMP_TEST_FILE = Path(tempfile.mktemp(suffix=".json"))
+TEMP_DIR = Path(tempfile.mkdtemp(prefix="fp_slack_test_"))
 ORIG_QUEUE_FILE = lib.drafts_store.QUEUE_FILE
+ORIG_DB_PATH = lib.database.DB_PATH
+ORIG_DRAFTS_JSON = lib.database.DRAFTS_JSON
+ORIG_PROFILE_JSON = lib.self_learning.PROFILE_JSON
 
 
 def setUpModule():
-    lib.drafts_store.QUEUE_FILE = TEMP_TEST_FILE
+    lib.database.DB_PATH = TEMP_DIR / "test_slack.db"
+    lib.database.DRAFTS_JSON = TEMP_DIR / "drafts_queue.json"
+    lib.drafts_store.QUEUE_FILE = lib.database.DRAFTS_JSON
+    lib.self_learning.PROFILE_JSON = TEMP_DIR / "self_learning_profile.json"
+    lib.database.init_database()
 
 
 def tearDownModule():
+    lib.database.DB_PATH = ORIG_DB_PATH
+    lib.database.DRAFTS_JSON = ORIG_DRAFTS_JSON
     lib.drafts_store.QUEUE_FILE = ORIG_QUEUE_FILE
-    if TEMP_TEST_FILE.exists():
-        TEMP_TEST_FILE.unlink()
+    lib.self_learning.PROFILE_JSON = ORIG_PROFILE_JSON
+    shutil.rmtree(TEMP_DIR, ignore_errors=True)
 
 
 class TestDraftsStore(unittest.TestCase):

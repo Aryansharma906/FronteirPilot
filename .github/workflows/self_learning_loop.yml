@@ -1,0 +1,51 @@
+name: Self-Learning Feedback & Calibration Loop
+
+on:
+  schedule:
+    # 12:30 PM IST (07:00 UTC) daily after morning dispatch & sync cycles
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  self_learning_cycle:
+    name: Calibrate Bandits, Sync Engagement & Report Insights
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Self-Learning Calibration & Cloud Sync
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          PUBLORA_API_KEY: ${{ secrets.PUBLORA_API_KEY }}
+          LINKEDIN_PLATFORM_ID: ${{ secrets.LINKEDIN_PLATFORM_ID }}
+          FRONTIER_MASTER_PIN: ${{ secrets.FRONTIER_MASTER_PIN }}
+          HERMES_API_KEY: ${{ secrets.HERMES_API_KEY }}
+          FRONTIERPILOT_URL: "https://frontierpilot-studio.netlify.app"
+          STUDIO_URL: "https://frontierpilot-studio.netlify.app"
+        run: |
+          python3 scripts/self_learning_cycle.py --all --sync-netlify --json
+
+      - name: Upload Self-Learning Profile Snapshot
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: self-learning-profile
+          path: testing/self_learning_profile.json
+          if-no-files-found: ignore

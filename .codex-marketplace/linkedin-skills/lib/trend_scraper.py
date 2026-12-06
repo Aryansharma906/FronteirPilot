@@ -1,20 +1,20 @@
 """Autonomous Research Ingestion & Trend Scraping Engine.
 
 Scrapes and synthesizes daily signals across:
-1. Product Hunt & Hacker News (Tech launches, AI architecture trends)
-2. Substack & Medium AI Thought Leadership
-3. World Economic Forum & Macro Technology Reports
-4. Creator Intelligence (Raj Shamani 1-5-15 economics, Vaibhav Sisinty Growth loops, Iman Gadzhi agency scale)
-5. arXiv & AI Research Breakthroughs
+1. Hacker News & Product Hunt (Tech launches, AI architecture trends)
+2. World Economic Forum & Harvard Business Review (Macro & leadership)
+3. Retail Dive & Psychology Today (D2C economics & team psychology)
+4. Creator Intelligence (Raj Shamani, Vaibhav Sisinty, Iman Gadzhi)
 
-Formats extracted trends into high-leverage LinkedIn topics matching
-Aryan Sharma's Tri-Voice Synthesis.
+Records feed reliability into SelfLearningEngine so failing feeds are
+automatically down-ranked rather than injecting synthetic error titles.
 """
 from __future__ import annotations
 
+import html
 import json
-import os
 import re
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -26,20 +26,14 @@ RESEARCH_CACHE = ROOT / "testing" / "trend_signals.json"
 
 
 RSS_FEEDS = {
-    # Tech & Product Engineering
     "hacker_news_best": "https://news.ycombinator.com/bestrss",
     "product_hunt": "https://www.producthunt.com/feed",
-    # Business, Macroeconomics & Industry
     "weforum_economy": "https://www.weforum.org/agenda/feed/economy",
     "hbr_management": "https://feeds.hbr.org/harvardbusiness",
-    # Consumer Trends, D2C & Retail Innovation
     "retail_dive": "https://www.retaildive.com/feeds/news/",
-    # Human Psychology, Leadership & Work Culture
     "psychology_today_work": "https://www.psychologytoday.com/us/blog/feed",
 }
 
-# Strict safety filter: Blocks partisan politics, polarizing culture wars, religious conflicts, and inflammatory rhetoric.
-# Macroeconomic, supply chain, infrastructure resilience, and energy transitions are allowed IF handled with objective, safe business framing.
 TOXIC_CONTENT_EXCLUSIONS = [
     "election", "campaign", "ballot", "vote", "voter", "democrat", "republican", "parliament",
     "biden", "trump", "modi", "putin", "netanyahu", "scandal", "racism", "hate", "extremist",
@@ -48,24 +42,34 @@ TOXIC_CONTENT_EXCLUSIONS = [
 ]
 
 
-def fetch_rss_headlines(url: str, limit: int = 5) -> list[dict[str, str]]:
-    """Fetch recent headlines from an RSS feed."""
-    headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"}
-    items = []
+def _clean_text(raw: str, max_len: int = 200) -> str:
+    stripped = re.sub(r"<[^>]+>", "", html.unescape(raw or ""))
+    return " ".join(stripped.split())[:max_len]
+
+
+def fetch_rss_headlines(
+    url: str,
+    limit: int = 5,
+    *,
+    source_name: Optional[str] = None,
+) -> list[dict[str, str]]:
+    """Fetch recent headlines from an RSS or Atom feed. Returns [] on network/parse error."""
+    headers = {"User-Agent": "FrontierPilot-TrendRadar/2.0 (Mozilla/5.0)"}
+    items: list[dict[str, str]] = []
+    t0 = time.time()
+    ok = False
+    err_msg = ""
+
     try:
         req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=8) as resp:
             content = resp.read()
             root = ET.fromstring(content)
-            # Support both RSS and Atom
-            for item in root.findall(".//item")[:limit * 2]:
-                title = (item.findtext("title") or "").strip()
+            for item in root.findall(".//item")[:limit * 3]:
+                title = _clean_text(item.findtext("title") or "", 180)
                 link = (item.findtext("link") or "").strip()
-                desc = (item.findtext("description") or "").strip()
-                # Clean html tags
-                clean_desc = re.sub(r"<[^>]+>", "", desc)[:200]
-                text_to_check = (title + " " + clean_desc).lower()
-                # Exclude political / controversial content
+                clean_desc = _clean_text(item.findtext("description") or "", 200)
+                text_to_check = f"{title} {clean_desc}".lower()
                 if any(bad_word in text_to_check for bad_word in TOXIC_CONTENT_EXCLUSIONS):
                     continue
                 if title:
@@ -73,22 +77,36 @@ def fetch_rss_headlines(url: str, limit: int = 5) -> list[dict[str, str]]:
                 if len(items) >= limit:
                     break
             if not items:
-                # Atom namespace fallback
                 ns = {"atom": "http://www.w3.org/2005/Atom"}
-                for entry in root.findall(".//atom:entry", ns)[:limit * 2]:
-                    title = (entry.findtext("atom:title", namespaces=ns) or "").strip()
+                for entry in root.findall(".//atom:entry", ns)[:limit * 3]:
+                    title = _clean_text(entry.findtext("atom:title", namespaces=ns) or "", 180)
                     link_elem = entry.find("atom:link", namespaces=ns)
                     link = link_elem.attrib.get("href", "") if link_elem is not None else ""
-                    summary = (entry.findtext("atom:summary", namespaces=ns) or "").strip()
-                    text_to_check = (title + " " + summary).lower()
+                    summary = _clean_text(entry.findtext("atom:summary", namespaces=ns) or "", 200)
+                    text_to_check = f"{title} {summary}".lower()
                     if any(bad_word in text_to_check for bad_word in TOXIC_CONTENT_EXCLUSIONS):
                         continue
                     if title:
-                        items.append({"title": title, "link": link, "snippet": summary[:200]})
+                        items.append({"title": title, "link": link, "snippet": summary})
                     if len(items) >= limit:
                         break
+        ok = True
     except Exception as e:
-        items.append({"title": f"The Evolution of High-Margin Business Models", "error": str(e)})
+        err_msg = str(e)
+
+    if source_name:
+        try:
+            from lib.self_learning import SelfLearningEngine
+            SelfLearningEngine().record_feed_outcome(
+                source_name,
+                ok,
+                items_count=len(items),
+                latency_ms=round((time.time() - t0) * 1000, 1),
+                error=err_msg or None,
+            )
+        except Exception:
+            pass
+
     return items
 
 
@@ -97,35 +115,40 @@ def collect_daily_intelligence() -> dict[str, Any]:
     signals: dict[str, Any] = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "sources": {},
+        "feed_health": {},
         "curated_topics": [],
     }
 
-    # 1. RSS Trends
-    for source_name, feed_url in RSS_FEEDS.items():
-        headlines = fetch_rss_headlines(feed_url, limit=3)
-        signals["sources"][source_name] = headlines
+    try:
+        from lib.self_learning import SelfLearningEngine
+        ordered_feeds = SelfLearningEngine().ranked_feeds(RSS_FEEDS)
+    except Exception:
+        ordered_feeds = list(RSS_FEEDS.items())
 
-    # 2. Creator Framework Archetypes (Shamani, Sisinty, Gadzhi)
+    for source_name, feed_url in ordered_feeds:
+        headlines = fetch_rss_headlines(feed_url, limit=3, source_name=source_name)
+        signals["sources"][source_name] = headlines
+        signals["feed_health"][source_name] = "ok" if headlines else "unavailable"
+
     creator_frameworks = [
         {
             "creator": "Raj Shamani (House of X / Figuring Out)",
             "framework": "1-5-15 Content Supply Chain & D2C Margin Reality",
-            "angle": "Unit economics, founder burn rates, and building real consumer moats over vanity traction."
+            "angle": "Unit economics, founder burn rates, and building real consumer moats over vanity traction.",
         },
         {
             "creator": "Vaibhav Sisinty (GrowthSchool)",
             "framework": "Growth Loops & AI Generalist Swarms",
-            "angle": "Why 2-person agentic pods dismantle traditional agencies; moving from manual prompting to autonomous workflow loops."
+            "angle": "Why 2-person agentic pods dismantle traditional agencies; moving from manual prompting to autonomous workflow loops.",
         },
         {
             "creator": "Iman Gadzhi & Modern Agency Operators",
             "framework": "The Death of Billable Retainers",
-            "angle": "Repricing software vs service; how software-enabled agencies capture 80% margins while hourly shops bleed."
-        }
+            "angle": "Repricing software vs service; how software-enabled agencies capture 80% margins while hourly shops bleed.",
+        },
     ]
     signals["creator_frameworks"] = creator_frameworks
 
-    # Save to testing scratch cache
     RESEARCH_CACHE.parent.mkdir(parents=True, exist_ok=True)
     with open(RESEARCH_CACHE, "w", encoding="utf-8") as f:
         json.dump(signals, f, indent=2)
@@ -134,63 +157,109 @@ def collect_daily_intelligence() -> dict[str, Any]:
 
 
 def synthesize_daily_post_topics(signals: dict[str, Any]) -> list[dict[str, str]]:
-    """Synthesize raw signals into multi-domain LinkedIn topics matching Aryan's Tri-Voice."""
-    topics = []
+    """Synthesize live signals into multi-domain LinkedIn topics matching Aryan's Tri-Voice."""
+    topics: list[dict[str, str]] = []
     sources = signals.get("sources", {})
 
-    # Domain 1: Systems & Engineering Architecture (Aryan Sharma Rigor)
-    hn_items = sources.get("hacker_news_best", [])
-    top_hn = hn_items[0]["title"] if hn_items else "Production Architecture Trade-offs"
-    topics.append({
-        "topic": f"Systems Architecture: What '{top_hn[:45]}' Teaches Us About Scale",
-        "hook_formula": "F04 Time-Anchor Confession",
-        "angle": "Systems Engineering & Real Production Trade-offs"
-    })
+    # Domain 1: Systems & Engineering Architecture
+    hn_items = [i for i in sources.get("hacker_news_best", []) if i.get("title")]
+    if hn_items:
+        topics.append({
+            "topic": f"Systems Architecture: What '{hn_items[0]['title'][:52]}' Teaches Us About Scale",
+            "hook_formula": "F04 Time-Anchor Confession",
+            "angle": "Systems Engineering & Real Production Trade-offs",
+            "source_url": hn_items[0].get("link", ""),
+        })
+    else:
+        topics.append({
+            "topic": "Why SQLite WAL and Deterministic State Machines Outperform Brittle Cloud Microservices",
+            "hook_formula": "F04 Time-Anchor Confession",
+            "angle": "Systems Engineering & Real Production Trade-offs",
+        })
 
-    # Domain 2: Business Economics, Margins & Supply Chain (Raj Shamani / D2C Angle)
-    retail_items = sources.get("retail_dive", [])
-    top_retail = retail_items[0]["title"] if retail_items else "Direct-to-Consumer Margin Squeeze"
-    topics.append({
-        "topic": f"The Margin Reality Behind Modern Brand Distribution ({top_retail[:40]})",
-        "hook_formula": "F18 False-Binary Dissolve",
-        "angle": "Supply Chain Discipline & Unit Economics"
-    })
+    # Domain 2: Business Economics & Unit Margins
+    retail_items = [i for i in sources.get("retail_dive", []) if i.get("title")]
+    if retail_items:
+        topics.append({
+            "topic": f"The Margin Reality Behind Modern Distribution: {retail_items[0]['title'][:45]}",
+            "hook_formula": "F18 False-Binary Dissolve",
+            "angle": "Supply Chain Discipline & Unit Economics",
+            "source_url": retail_items[0].get("link", ""),
+        })
+    else:
+        topics.append({
+            "topic": "The False Binary Between Building Product and Engineering Distribution",
+            "hook_formula": "F18 False-Binary Dissolve",
+            "angle": "Supply Chain Discipline & Unit Economics",
+        })
 
-    # Domain 3: Growth Loops & Lean Team Velocity (Vaibhav Sisinty Growth Angle)
-    ph_items = sources.get("product_hunt", [])
-    top_ph = ph_items[0]["title"] if ph_items else "Autonomous Workflow Tools"
-    topics.append({
-        "topic": "Why 3-Person Pods Out-Distribute 50-Person Marketing Departments",
-        "hook_formula": "F02 R.I.P. Category Obituary",
-        "angle": "Distribution Flywheels & Lean Output"
-    })
+    # Domain 3: Growth Loops & Lean Team Velocity
+    ph_items = [i for i in sources.get("product_hunt", []) if i.get("title")]
+    if ph_items:
+        topics.append({
+            "topic": f"Why 2-Person Agentic Teams Ship Faster Than 50-Person Agencies ({ph_items[0]['title'][:36]})",
+            "hook_formula": "F02 R.I.P. Category Obituary",
+            "angle": "Distribution Flywheels & Lean Output",
+            "source_url": ph_items[0].get("link", ""),
+        })
+    else:
+        topics.append({
+            "topic": "R.I.P. to 50-Person Retainers: How 2-Person Agentic Teams Ship 4x Faster",
+            "hook_formula": "F02 R.I.P. Category Obituary",
+            "angle": "Distribution Flywheels & Lean Output",
+        })
 
-    # Domain 4: Leadership, Workplace Psychology & Culture (Psychology Today / HBR)
-    psych_items = sources.get("psychology_today_work", [])
-    top_psych = psych_items[0]["title"] if psych_items else "Decision Fatigue in Founder Teams"
-    topics.append({
-        "topic": f"The Cognitive Cost of Context-Switching: How Elite Operators Protect Focus",
-        "hook_formula": "F09 The Silent Killer",
-        "angle": "Operational Psychology & Executive Stamina"
-    })
+    # Domain 4: Operational Psychology & Focus
+    psych_items = [i for i in sources.get("psychology_today_work", []) if i.get("title")]
+    if psych_items:
+        topics.append({
+            "topic": f"The Cognitive Cost of Context-Switching: {psych_items[0]['title'][:45]}",
+            "hook_formula": "F09 The Silent Killer",
+            "angle": "Operational Psychology & Executive Stamina",
+            "source_url": psych_items[0].get("link", ""),
+        })
+    else:
+        topics.append({
+            "topic": "The Silent Killer of Engineering Velocity: Unbounded Decision Fatigue",
+            "hook_formula": "F09 The Silent Killer",
+            "angle": "Operational Psychology & Executive Stamina",
+        })
 
-    # Domain 5: Global Economics & Market Shifts (World Economic Forum)
-    wef_items = sources.get("weforum_economy", [])
-    top_wef = wef_items[0]["title"] if wef_items else "Global Capital Flow Realignments"
-    topics.append({
-        "topic": "The Quiet Reshoring of Core Infrastructure: Why Decentralization is Winning",
-        "hook_formula": "F08 Contrarian Statistic",
-        "angle": "Macroeconomic Trends & Modern Moats"
-    })
+    # Domain 5: Global Economics & Infrastructure Moats
+    wef_items = [i for i in sources.get("weforum_economy", []) if i.get("title")]
+    if wef_items:
+        topics.append({
+            "topic": f"Infrastructure Shifts & Resilience: {wef_items[0]['title'][:45]}",
+            "hook_formula": "F08 Contrarian Statistic",
+            "angle": "Macroeconomic Trends & Modern Moats",
+            "source_url": wef_items[0].get("link", ""),
+        })
+    else:
+        topics.append({
+            "topic": "Why Eval Gates and Red-Teaming Beat Prompt-Only Guardrails in Production LLMs",
+            "hook_formula": "F17 Controlled A/B Anecdote",
+            "angle": "LLM Safety & Evaluation Engineering",
+        })
+
+    # Domain 6: HBR / Engineering Leadership
+    hbr_items = [i for i in sources.get("hbr_management", []) if i.get("title")]
+    if hbr_items:
+        topics.append({
+            "topic": f"Engineering Leadership Signal: {hbr_items[0]['title'][:48]}",
+            "hook_formula": "F01 Anaphora Ladder",
+            "angle": "Technical Leadership & Systems Thinking",
+            "source_url": hbr_items[0].get("link", ""),
+        })
 
     return topics
 
 
 if __name__ == "__main__":
-    print("🌐 Crawling intelligence signals from Hacker News, Product Hunt, arXiv, WEF, and Creator Engines...")
+    print("🌐 Crawling intelligence signals from Hacker News, Product Hunt, HBR, WEF, and Creator Engines...")
     data = collect_daily_intelligence()
     generated_topics = synthesize_daily_post_topics(data)
-    print(f"✅ Extracted {len(data['sources'])} signal feeds.")
+    healthy = sum(1 for v in data.get("feed_health", {}).values() if v == "ok")
+    print(f"✅ Extracted {healthy}/{len(data['sources'])} live signal feeds.")
     print("🔥 Curated High-Leverage Topics for Aryan Sharma:")
     for i, t in enumerate(generated_topics, 1):
         print(f"  {i}. [{t['hook_formula']}] {t['topic']} ({t['angle']})")

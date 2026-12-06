@@ -3,10 +3,24 @@
  * for Netlify Serverless Functions.
  */
 import crypto from "node:crypto";
-import { getDraftById, updateDraft } from "./_store.mjs";
+import {
+  buildLearnedGuidanceFromState,
+  getDraftById,
+  getLearningState,
+  recordDraftLearning,
+  updateDraft,
+} from "./_store.mjs";
 
 const PUBLORA_BASE = "https://api.publora.com/api/v1";
 const LINKEDIN_UGC_URL = "https://api.linkedin.com/v2/ugcPosts";
+
+const CANDIDATE_GEMINI_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-4-hydrogen",
+];
 
 export function getEnv(name) {
   return (
@@ -20,28 +34,30 @@ function getAuthSecret() {
   return getEnv("FRONTIER_MASTER_PIN") || getEnv("HERMES_API_KEY") || "";
 }
 
+function safeEqual(aStr, bStr) {
+  if (!aStr || !bStr) return false;
+  const a = Buffer.from(aStr, "utf8");
+  const b = Buffer.from(bStr, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 export function verifyApiAuth(req) {
   const expected = getAuthSecret();
-  if (!expected) return false;
+  const hermesKey = getEnv("HERMES_API_KEY");
+  const masterPin = getEnv("FRONTIER_MASTER_PIN");
+  if (!expected && !hermesKey && !masterPin) return false;
 
   const authHeader = req.headers.get("authorization") || "";
-  if (authHeader.startsWith("Bearer ")) {
+  if (authHeader.toLowerCase().startsWith("bearer ")) {
     const token = authHeader.slice(7).trim();
-    const a = Buffer.from(token, "utf8");
-    const b = Buffer.from(expected, "utf8");
-    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+    if (safeEqual(token, expected) || safeEqual(token, hermesKey) || safeEqual(token, masterPin)) {
       return true;
     }
   }
 
-  const hermesKey = getEnv("HERMES_API_KEY");
-  const headerKey = req.headers.get("x-api-key") || "";
-  if (hermesKey && headerKey) {
-    const a = Buffer.from(headerKey, "utf8");
-    const b = Buffer.from(hermesKey, "utf8");
-    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
-      return true;
-    }
+  const headerKey = req.headers.get("x-api-key") || req.headers.get("x-hermes-key") || "";
+  if (headerKey && (safeEqual(headerKey, hermesKey) || safeEqual(headerKey, expected) || safeEqual(headerKey, masterPin))) {
+    return true;
   }
 
   return false;
@@ -59,10 +75,7 @@ export function signTapAction(draftId, action) {
 
 export function verifyTapSignature(draftId, action, sig) {
   const expected = signTapAction(draftId, action);
-  if (!expected || !sig) return false;
-  const a = Buffer.from(expected, "utf8");
-  const b = Buffer.from(sig, "utf8");
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  return safeEqual(expected, sig);
 }
 
 export function getSiteUrl(reqUrl) {
@@ -84,6 +97,47 @@ export function getDefaultScheduleSlot() {
     target.setTime(now.getTime() + 5 * 60 * 1000);
   }
   return target.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+export function scrubVoiceBlacklist(text) {
+  if (!text) return "";
+  const replacements = [
+    [/\butilize\b/gi, "use"],
+    [/\butilizes\b/gi, "uses"],
+    [/\butilizing\b/gi, "using"],
+    [/\bleverage\b/gi, "use"],
+    [/\bleverages\b/gi, "uses"],
+    [/\bleveraging\b/gi, "using"],
+    [/\bseamless\b/gi, "frictionless"],
+    [/\bseamlessly\b/gi, "smoothly"],
+    [/\bdelve\b/gi, "dig"],
+    [/\bdelving\b/gi, "digging"],
+    [/\bstreamline\b/gi, "simplify"],
+    [/\bstreamlined\b/gi, "simplified"],
+    [/\blandscape\b/gi, "market"],
+    [/\becosystem\b/gi, "stack"],
+    [/\bparadigm\b/gi, "model"],
+    [/\brobust\b/gi, "resilient"],
+    [/\bfacilitate\b/gi, "support"],
+    [/\bunlock\b/gi, "open up"],
+    [/\bharness\b/gi, "use"],
+    [/\bfoster\b/gi, "build"],
+    [/\bcultivate\b/gi, "grow"],
+    [/\bfundamentally\b/gi, "at its core"],
+    [/\bessentially\b/gi, "in practice"],
+    [/\bultimately\b/gi, "in the end"],
+    [/\bgame-changer\b/gi, "turning point"],
+    [/\bdeep dive\b/gi, "detailed breakdown"],
+  ];
+  let out = String(text);
+  for (const [pat, rep] of replacements) {
+    out = out.replace(pat, rep);
+  }
+  const parts = out.split("—");
+  if (parts.length > 2) {
+    out = parts[0] + "—" + parts.slice(1).map((p) => p.trim()).join(", ");
+  }
+  return out.trim();
 }
 
 async function publishViaLinkedInOfficial(content) {
@@ -266,7 +320,7 @@ export function buildSlackApprovalBlocks(draft, siteUrl) {
     { type: "divider" },
     {
       type: "section",
-      text: { type: "mrkdwn", text: `\`\`\`${content.slice(0, 2900)}\`\`\`` },
+      text: { type: "mrkdwn", text: `\`\`\`${content.slice(0, 2850)}\`\`\`` },
     },
   ];
 
@@ -318,7 +372,7 @@ export async function sendSlackMessage(text, blocks) {
 }
 
 /**
- * Approve a draft, publish/schedule it, persist to Blobs, and notify Slack.
+ * Approve a draft, publish/schedule it, persist to Blobs, record learning outcome, and notify Slack.
  */
 export async function approveAndPublishDraft(draftId, actor = "Aryan", scheduledTime = null, siteUrl = null) {
   const draft = await getDraftById(draftId);
@@ -354,6 +408,9 @@ export async function approveAndPublishDraft(draftId, actor = "Aryan", scheduled
     published_at: newStatus === "published" ? new Date().toISOString() : null,
   });
 
+  const outcome = newStatus === "published" ? "published" : (draft.version > 1 ? "edited_approved" : "approved");
+  await recordDraftLearning(updated || draft, outcome, actor).catch(() => {});
+
   const msg = pubRes.success
     ? `🚀 *[FrontierPilot Cloud]* ${newStatus === "published" ? "Published live" : "Scheduled"} via *${pubRes.backend}* (\`${pubRes.id}\`) by ${actor}: *${draft.topic}*`
     : `⚠️ *[FrontierPilot Cloud]* Draft approved by ${actor}, but publishing failed (${pubRes.error}): *${draft.topic}*`;
@@ -377,6 +434,7 @@ export async function rejectDraft(draftId, actor = "Aryan", siteUrl = null) {
     rejected_by: actor,
   });
   if (!updated) return { success: false, error: `Draft ${draftId} not found` };
+  await recordDraftLearning(updated, "rejected", actor).catch(() => {});
   return {
     success: true,
     draft: updated,
@@ -384,12 +442,29 @@ export async function rejectDraft(draftId, actor = "Aryan", siteUrl = null) {
   };
 }
 
-export async function generatePostWithGemini(topic) {
+export async function generatePostWithGemini(topic, options = {}) {
   const apiKey = getEnv("GEMINI_API_KEY");
+  const envModel = getEnv("GEMINI_MODEL");
+  const models = [envModel, ...CANDIDATE_GEMINI_MODELS].filter(Boolean);
   let content = "";
 
+  let learnedGuidance = "";
+  try {
+    const state = await getLearningState();
+    learnedGuidance = buildLearnedGuidanceFromState(state);
+  } catch (_) {}
+
+  const extra = [
+    options.hookFormula ? `Hook formula preference: ${options.hookFormula}.` : "",
+    options.style ? `Style: ${options.style}.` : "",
+    options.instructions ? `Context: ${options.instructions}` : "",
+    learnedGuidance,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   if (apiKey) {
-    for (const model of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
+    for (const model of models) {
       try {
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
@@ -404,7 +479,8 @@ export async function generatePostWithGemini(topic) {
                       text:
                         `Write an authentic founder/engineer LinkedIn post about: "${topic}". ` +
                         `Rules: 1-2 sentence punchy paragraphs, max 1 em-dash, no corporate buzzwords ` +
-                        `(no leverage, utilize, seamless, delve, landscape, paradigm), optimal length 900-1200 characters.`,
+                        `(no leverage, utilize, seamless, delve, landscape, paradigm, robust, streamline), optimal length 900-1300 characters.` +
+                        (extra ? `\n\n${extra}` : ""),
                     },
                   ],
                 },
@@ -416,7 +492,7 @@ export async function generatePostWithGemini(topic) {
           const data = await res.json();
           const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
           if (text) {
-            content = text;
+            content = scrubVoiceBlacklist(text);
             break;
           }
         }
@@ -427,11 +503,12 @@ export async function generatePostWithGemini(topic) {
   }
 
   if (!content) {
-    content =
+    content = scrubVoiceBlacklist(
       `Most teams treat AI agents as fancy autocomplete.\n\n` +
-      `The real shift is delegating entire operational loops: automated tests, serverless edge deployments, and 1-tap Slack approval gateways.\n\n` +
-      `When your pipeline runs 24/7 in the cloud, you stop babysitting local servers and focus on system architecture.\n\n` +
-      `How are you automating your daily engineering feedback loops?`;
+        `The real shift is delegating entire operational loops: automated tests, serverless edge deployments, and 1-tap Slack approval gateways.\n\n` +
+        `When your pipeline runs 24/7 in the cloud, you stop babysitting local servers and focus on system architecture.\n\n` +
+        `How are you automating your daily engineering feedback loops?`
+    );
   }
 
   return content;

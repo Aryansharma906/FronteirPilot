@@ -7,7 +7,7 @@ export default async (req, context) => {
   const data = {
     status: "healthy",
     platform: "FrontierPilot 2.0 Autonomous Creator Studio",
-    version: "1.1.27",
+    version: "1.1.29",
     cloud: "Netlify Edge & Serverless Functions",
     uptime_mode: "24/7 Always-On (Continuous Cloud Execution)",
     timestamp: new Date().toISOString(),
@@ -15,13 +15,15 @@ export default async (req, context) => {
       gemini_generator: geminiKey ? "connected" : "missing_key",
       slack_approval_hub: slackUrl ? "connected" : "missing_key",
       publora_publishing: publoraKey ? "connected" : "missing_key",
-      hermes_agent_bridge: hermesKey ? "ready" : "ready (unrestricted)",
+      hermes_agent_bridge: hermesKey ? "ready" : "unconfigured (fail-closed)",
+      self_learning_engine: "active",
       firebase_auth: "integrated"
     },
     endpoints: {
       health: "/api/health",
       drafts: "/api/drafts",
       frontierpilot: "/api/frontierpilot/status",
+      learning: "/api/learning/insights",
       hermes_status: "/api/hermes/status",
       hermes_dispatch: "/api/hermes/dispatch",
       hermes_skills: "/api/hermes/skills",

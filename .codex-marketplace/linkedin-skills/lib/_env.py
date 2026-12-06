@@ -81,6 +81,9 @@ def load_env(force: bool = False) -> None:
 
         # 2. Check repo root relative to this file
         repo_env = Path(__file__).resolve().parents[1] / ".env"
+        if repo_env.is_file() and str(repo_env) not in _LOADED_PATHS:
+            load_dotenv(repo_env)
+            _LOADED_PATHS.append(str(repo_env))
     except ImportError:
         import os
 

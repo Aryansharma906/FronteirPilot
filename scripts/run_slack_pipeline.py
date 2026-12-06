@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Run the LinkedIn automated pipeline and send an approval card to Slack.
 
-Generates or takes a LinkedIn post draft, audits it against 2026 voice and
-algorithm rules, saves it to the draft queue, and sends an interactive Slack
-approval card.
+Generates or takes a LinkedIn post draft using SelfLearningEngine bandit
+selection + Google Gemini, audits it against 2026 voice and algorithm rules,
+persists it locally and (when configured) to the 24/7 Netlify Blobs API, and
+sends an interactive Slack approval card.
 
 Usage:
     python3 scripts/run_slack_pipeline.py --topic "Why small AI teams beat 50-person agencies"
@@ -16,9 +17,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import random
 import sys
 from pathlib import Path
+from typing import Any, Optional
+
+import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -26,6 +29,7 @@ sys.path.insert(0, str(ROOT))
 from lib._env import load_env
 from lib.drafts_store import create_draft
 from lib.gemini_generator import generate_post_with_gemini
+from lib.self_learning import SelfLearningEngine
 from lib.slack_approver import build_slack_approval_blocks, send_draft_to_slack
 
 SAMPLE_FOUNDER_POSTS = [
@@ -116,19 +120,56 @@ def audit_post(text: str) -> list[str]:
     return issues
 
 
-def main():
+def sync_draft_to_cloud(draft: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """Sync created draft to Netlify Blobs API when cloud URL + auth secret exist."""
+    base_url = (os.getenv("FRONTIERPILOT_URL") or os.getenv("STUDIO_URL") or "").strip().rstrip("/")
+    token = (os.getenv("FRONTIER_MASTER_PIN") or os.getenv("HERMES_API_KEY") or "").strip()
+    if not (base_url.startswith("https://") and token):
+        return None
+    if "ngrok" in base_url:
+        return None
+
+    try:
+        resp = requests.post(
+            f"{base_url}/api/drafts/create",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "id": draft.get("id"),
+                "topic": draft.get("topic"),
+                "hook_formula": draft.get("hook_formula"),
+                "angle": draft.get("angle"),
+                "content": draft.get("content"),
+                "status": draft.get("status", "pending_approval"),
+                "scheduled_time": draft.get("scheduled_time"),
+            },
+            timeout=12,
+        )
+        if resp.ok:
+            data = resp.json()
+            if data.get("success") and isinstance(data.get("draft"), dict):
+                return data["draft"]
+    except Exception as exc:
+        print(f"⚠️ Could not sync draft to Netlify cloud ({exc}); local draft kept.", flush=True)
+    return None
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--topic", help="Topic to draft a post about")
     parser.add_argument("--file", help="Path to existing draft text file")
     parser.add_argument("--hook", help="Specific hook formula to use")
-    parser.add_argument("--auto-generate", action="store_true", help="Pick a high-performing founder post")
+    parser.add_argument("--auto-generate", action="store_true", help="Pick a high-performing founder post via SelfLearningEngine")
     parser.add_argument("--dry-run", action="store_true", help="Print card without sending to Slack")
     parser.add_argument("--test", action="store_true", help="Send a test verification draft to Slack")
     args = parser.parse_args()
 
     load_env()
+    learning = SelfLearningEngine()
+    learning.bootstrap_from_history()
 
-    # Determine post content
     if args.test:
         sample = SAMPLE_FOUNDER_POSTS[0]
         topic = f"[TEST] {sample['topic']}"
@@ -155,7 +196,6 @@ def main():
             hook = gemini_res.get("hook_formula", hook)
             angle = gemini_res.get("angle", angle)
         else:
-            # Fallback template customized with topic
             content = (
                 f"R.I.P. to the traditional way of handling {topic.lower()}.\n\n"
                 f"Over the last 6 months, we ran an experiment comparing the old manual approach "
@@ -172,44 +212,41 @@ def main():
                 f"What part of your workflow are you automating next?"
             )
     else:
-        # Autonomous live research & trend scraping
         try:
             from lib.trend_scraper import collect_daily_intelligence, synthesize_daily_post_topics
             signals = collect_daily_intelligence()
             curated = synthesize_daily_post_topics(signals)
-            picked = random.choice(curated)
+            picked = learning.select_topic_and_hook(curated)
             topic = picked["topic"]
             hook = picked["hook_formula"]
             angle = picked["angle"]
-            print(f"📡 Scraped live trend: '{topic}' ({angle})")
+            print(f"📡 Scraped live trend (UCB={picked.get('ucb_score')}): '{topic}' ({angle})")
             gemini_res = generate_post_with_gemini(topic, hook_preference=hook)
             if gemini_res:
-                print("✨ Generated post using Google Gemini")
+                print(f"✨ Generated post using Google Gemini ({gemini_res.get('model_used', 'gemini')})")
                 content = gemini_res.get("content", "")
                 hook = gemini_res.get("hook_formula", hook)
                 angle = gemini_res.get("angle", angle)
             else:
-                sample = random.choice(SAMPLE_FOUNDER_POSTS)
+                sample = learning.select_topic_and_hook(SAMPLE_FOUNDER_POSTS)
                 topic = sample["topic"]
                 hook = sample["hook_formula"]
                 angle = sample["angle"]
                 content = sample["content"]
         except Exception as e:
             print(f"Trend scraper fallback: {e}")
-            sample = random.choice(SAMPLE_FOUNDER_POSTS)
+            sample = learning.select_topic_and_hook(SAMPLE_FOUNDER_POSTS)
             topic = sample["topic"]
             hook = sample["hook_formula"]
             angle = sample["angle"]
             content = sample["content"]
 
-    # Audit content
     issues = audit_post(content)
     if issues:
         print("⚠️ Post audit warnings:")
         for iss in issues:
             print(f"  - {iss}")
 
-    # Enqueue draft
     draft = create_draft(
         content=content,
         topic=topic,
@@ -217,6 +254,12 @@ def main():
         angle=angle,
     )
     print(f"✅ Draft created & queued: {draft['id']} ({draft['char_count']} chars)")
+
+    if not args.dry_run:
+        cloud_draft = sync_draft_to_cloud(draft)
+        if cloud_draft:
+            draft = {**draft, "id": cloud_draft.get("id", draft["id"])}
+            print(f"☁️ Draft synced to Netlify Blobs: {draft['id']}")
 
     if args.dry_run:
         blocks = build_slack_approval_blocks(draft)
@@ -227,11 +270,8 @@ def main():
     webhook_url = os.getenv("SLACK_WEBHOOK_URL")
     if not webhook_url:
         print("\nℹ️  SLACK_WEBHOOK_URL is not set in .env.")
-        print(f"👉 To receive approval cards in Slack:")
-        print(f"   1. Add your Slack Incoming Webhook URL to .env:")
-        print(f"      SLACK_WEBHOOK_URL=https://hooks.slack.com/services/T.../B.../...")
-        print(f"   2. Run this command again.")
-        print(f"\nYour draft has been saved to the queue: testing/drafts_queue.json")
+        print("👉 Add SLACK_WEBHOOK_URL=https://hooks.slack.com/services/... to .env and re-run.")
+        print("Your draft has been saved to the queue: testing/drafts_queue.json")
         return 0
 
     print("🚀 Sending approval card to Slack channel...")

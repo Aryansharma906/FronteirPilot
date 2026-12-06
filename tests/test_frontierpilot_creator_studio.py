@@ -2,27 +2,42 @@
 from __future__ import annotations
 
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
+import lib.database
 import lib.drafts_store
+import lib.self_learning
 from studio.app import app
 from lib.drafts_store import _read_queue, _write_queue, create_draft, get_draft, list_drafts, update_draft
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMP_TEST_FILE = Path(tempfile.mktemp(suffix=".json"))
+TEMP_DIR = Path(tempfile.mkdtemp(prefix="fp_studio_test_"))
 ORIG_QUEUE_FILE = lib.drafts_store.QUEUE_FILE
+ORIG_DB_PATH = lib.database.DB_PATH
+ORIG_DRAFTS_JSON = lib.database.DRAFTS_JSON
+ORIG_OPPS_JSON = lib.database.OPPS_JSON
+ORIG_PROFILE_JSON = lib.self_learning.PROFILE_JSON
 
 
 def setUpModule():
-    lib.drafts_store.QUEUE_FILE = TEMP_TEST_FILE
+    lib.database.DB_PATH = TEMP_DIR / "test_frontierpilot.db"
+    lib.database.DRAFTS_JSON = TEMP_DIR / "drafts_queue.json"
+    lib.database.OPPS_JSON = TEMP_DIR / "opportunities_tracker.json"
+    lib.drafts_store.QUEUE_FILE = lib.database.DRAFTS_JSON
+    lib.self_learning.PROFILE_JSON = TEMP_DIR / "self_learning_profile.json"
+    lib.database.init_database()
 
 
 def tearDownModule():
+    lib.database.DB_PATH = ORIG_DB_PATH
+    lib.database.DRAFTS_JSON = ORIG_DRAFTS_JSON
+    lib.database.OPPS_JSON = ORIG_OPPS_JSON
     lib.drafts_store.QUEUE_FILE = ORIG_QUEUE_FILE
-    if TEMP_TEST_FILE.exists():
-        TEMP_TEST_FILE.unlink()
+    lib.self_learning.PROFILE_JSON = ORIG_PROFILE_JSON
+    shutil.rmtree(TEMP_DIR, ignore_errors=True)
 
 
 class TestFrontierPilotCreatorStudio(unittest.TestCase):

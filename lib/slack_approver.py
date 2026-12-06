@@ -6,6 +6,8 @@ button callbacks.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import sys
@@ -43,13 +45,40 @@ def get_local_ip() -> str:
 
 
 def get_studio_url() -> str:
-    """Resolve the URL to the Approval Studio, accessible by phones on the local network."""
+    """Resolve the URL to the Approval Studio (Cloud Netlify or Local LAN)."""
     load_env()
-    custom = os.getenv("STUDIO_URL")
+    custom = os.getenv("STUDIO_URL") or os.getenv("FRONTIERPILOT_URL")
     if custom:
         return custom.rstrip("/")
     ip = get_local_ip()
     return f"http://{ip}:5050"
+
+
+def sign_tap_action(draft_id: str, action: str) -> str:
+    """Compute HMAC-SHA256 1-tap signature matching netlify/functions/_publisher.mjs."""
+    load_env()
+    secret = (
+        os.getenv("SLACK_SIGNING_SECRET")
+        or os.getenv("FRONTIER_MASTER_PIN")
+        or os.getenv("HERMES_API_KEY")
+        or ""
+    ).strip()
+    if not secret:
+        return ""
+    return hmac.new(
+        secret.encode("utf-8"),
+        f"{action}:{draft_id}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
+
+
+def _tap_action_url(base_url: str, draft_id: str, action: str) -> str:
+    """Build Netlify HMAC-signed tap link for HTTPS cloud deployments, else Flask route."""
+    if base_url.startswith("https://") and "ngrok" not in base_url:
+        sig = sign_tap_action(draft_id, action)
+        if sig:
+            return f"{base_url}/api/drafts/{draft_id}/{action}-tap?sig={sig}"
+    return f"{base_url}/action/{action}/{draft_id}"
 
 
 def send_raw_slack_alert(text: str, webhook_url: Optional[str] = None) -> bool:
@@ -204,7 +233,7 @@ def build_slack_approval_blocks(draft: dict[str, Any]) -> list[dict[str, Any]]:
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": f"```{content}```",
+                "text": f"```{content[:2850]}```",
             },
         },
     ]
@@ -264,7 +293,7 @@ def build_slack_approval_blocks(draft: dict[str, Any]) -> list[dict[str, Any]]:
                     },
                     "style": "primary",
                     "value": f"approve:{draft_id}",
-                    "url": f"{base_url}/action/approve/{draft_id}",
+                    "url": _tap_action_url(base_url, draft_id, "approve"),
                     "action_id": "approve_draft",
                 },
                 {
@@ -276,7 +305,7 @@ def build_slack_approval_blocks(draft: dict[str, Any]) -> list[dict[str, Any]]:
                     },
                     "style": "danger",
                     "value": f"reject:{draft_id}",
-                    "url": f"{base_url}/action/reject/{draft_id}",
+                    "url": _tap_action_url(base_url, draft_id, "reject"),
                     "action_id": "reject_draft",
                 },
             ],
@@ -668,6 +697,12 @@ def process_job_slack_action(action_type: str, opp_id: str, user_name: str = "Ar
         integrator.sync_to_notion(opps)
 
         # Notify Slack of confirmation
+        try:
+            from lib.self_learning import SelfLearningEngine
+            SelfLearningEngine().record_opportunity_outcome(target, "approve_job")
+        except Exception:
+            pass
+
         webhook_url = os.getenv("SLACK_WEBHOOK_URL")
         if webhook_url:
             conf_blocks = [
@@ -709,6 +744,12 @@ def process_job_slack_action(action_type: str, opp_id: str, user_name: str = "Ar
         integrator.save_opportunities(opps)
         integrator.sync_to_google_sheets(opps)
         integrator.sync_to_notion(opps)
+
+        try:
+            from lib.self_learning import SelfLearningEngine
+            SelfLearningEngine().record_opportunity_outcome(target, "reject_job")
+        except Exception:
+            pass
 
         webhook_url = os.getenv("SLACK_WEBHOOK_URL")
         if webhook_url:
@@ -823,6 +864,14 @@ def process_slack_action(action_value: str, user_name: str = "User") -> dict[str
             publish_error=publish_error,
         )
 
+        # Record self-learning outcome (detect edit-before-approval vs clean approval)
+        try:
+            from lib.self_learning import SelfLearningEngine
+            outcome = "published" if is_published else ("edited_approved" if (draft.get("version") or 1) > 1 else "approved")
+            SelfLearningEngine().record_draft_outcome(updated or draft, outcome, actor=user_name)
+        except Exception:
+            pass
+
         # Notify Slack immediately that it is live!
         if is_published:
             kind = "comment" if draft.get("post_urn") else "post"
@@ -838,6 +887,11 @@ def process_slack_action(action_value: str, user_name: str = "User") -> dict[str
 
     elif action_type == "reject":
         updated = update_draft_status(draft_id, "rejected", rejected_by=user_name)
+        try:
+            from lib.self_learning import SelfLearningEngine
+            SelfLearningEngine().record_draft_outcome(updated or draft, "rejected", actor=user_name)
+        except Exception:
+            pass
         return {
             "success": True,
             "action": "rejected",

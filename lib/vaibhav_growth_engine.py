@@ -27,8 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class VaibhavGrowthEngine:
-    # Models in priority order: premium first, fast fallback second
-    _MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]
+    # Models in priority order: guided by active Gemini 2026 cascade
+    _MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"]
 
     def __init__(self):
         load_env()
@@ -40,14 +40,15 @@ class VaibhavGrowthEngine:
         if not self.gemini_key:
             return fallback
 
-        for model in self._MODELS:
+        from lib.gemini_generator import get_candidate_models
+        for model in get_candidate_models():
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self.gemini_key}"
             payload = {
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.3}
             }
             try:
-                r = requests.post(url, json=payload, timeout=8)
+                r = requests.post(url, json=payload, timeout=10)
                 if r.status_code == 200:
                     data = r.json()
                     return data["candidates"][0]["content"]["parts"][0]["text"].strip()
@@ -61,18 +62,19 @@ class VaibhavGrowthEngine:
         if not self.gemini_key:
             return fallback
 
-        for model in self._MODELS:
+        from lib.gemini_generator import _clean_json_text, get_candidate_models
+        for model in get_candidate_models():
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self.gemini_key}"
             payload = {
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"}
             }
             try:
-                r = requests.post(url, json=payload, timeout=8)
+                r = requests.post(url, json=payload, timeout=10)
                 if r.status_code == 200:
                     data = r.json()
                     text = data["candidates"][0]["content"]["parts"][0]["text"]
-                    return json.loads(text)
+                    return json.loads(_clean_json_text(text))
             except Exception as e:
                 print(f"[VaibhavEngine] Gemini JSON fallback ({model}): {e}")
         return fallback
