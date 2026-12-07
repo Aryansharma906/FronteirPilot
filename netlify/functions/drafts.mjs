@@ -7,6 +7,7 @@ import {
   getDraftById,
   getDrafts,
   getLearningState,
+  getOpportunities,
   prependDraft,
   updateDraft,
   deleteDraft,
@@ -171,10 +172,13 @@ export default async (req) => {
     const body = await req.json().catch(() => ({}));
     const topic = body.topic || "Autonomous engineering agents vs traditional dev workflows";
     const hook = body.hook_formula || body.hookFormula || "Direct Contrast";
+    const existingDrafts = await getDrafts();
+    const avoidOpenings = existingDrafts.slice(0, 5).map((d) => String(d.content || "").split("\n")[0]).filter(Boolean);
     const generatedText = await generatePostWithGemini(topic, {
       hookFormula: hook,
       style: body.style,
       instructions: body.instructions,
+      avoidOpenings,
     });
     const slot = getDefaultScheduleSlot();
     const nowIso = new Date().toISOString();
@@ -206,21 +210,45 @@ export default async (req) => {
 
   // 5b. Autonomous scheduler: POST/GET /api/drafts/auto-schedule
   if ((req.method === "POST" || req.method === "GET") && pathname.endsWith("/auto-schedule")) {
-    const autoTopics = [
+    const baseTopics = [
       "Why deterministic state machines beat prompt-only guardrails in production AI",
       "Designing zero-leak CI/CD gates and atomic persistence for solo-founder systems",
       "Latency vs safety trade-offs in multi-model LLM inference cascades",
       "How 1-tap human-in-the-loop Slack workflows replace manual content ops",
       "Unit economics of running autonomous career & publishing agents on serverless edge",
+      "Why adversarial prompt-injection red-teaming belongs in every CI pipeline",
+      "What evaluating frontier LLMs at Handshake taught me about grading rubrics",
+      "Building resilient fallback chains when primary LLM APIs rate-limit (429/503)",
+      "Why proof-of-work 90-day PRDs outperform 500 cold resume applications",
+      "How Bayesian bandit feedback loops stop AI content engines from going stale",
+      "Debugging silent serverless cache drift across distributed edge containers",
+      "Why small engineering teams with automated telemetry ship faster than 50-person agencies",
     ];
-    const [state, drafts] = await Promise.all([getLearningState(), getDrafts()]);
+    const [state, drafts, opps] = await Promise.all([getLearningState(), getDrafts(), getOpportunities()]);
+    const oppTopics = (opps || [])
+      .slice(0, 6)
+      .map((o) => `Engineering lessons for ${o.organization || "Frontier Labs"} — ${o.title || "AI Systems"}`);
+    const autoTopics = [...baseTopics, ...oppTopics];
     const topic = selectTopicFromLearning(autoTopics, state, drafts);
-    const hooks = Object.entries(state?.weights?.hook_formula || {})
-      .map(([k, w]) => ({ key: k, win: w.alpha / Math.max(1e-6, w.alpha + w.beta) }))
-      .sort((a, b) => b.win - a.win);
-    const hook = hooks[0]?.key || "Proven Hook";
+
+    const hookPool = [
+      "F01 Platform Risk Anaphora",
+      "F02 R.I.P. Category Obituary",
+      "F03 Year-over-Year Pivot",
+      "F05 Self-Proving Meta",
+      "F09 Curiosity-Gap Teaser",
+      "F10 Contrarian + Historical Receipts",
+      "F17 Controlled A/B Anecdote",
+      "F18 False-Binary Dissolve",
+      "F19 Anecdote-Meets-Evidence Bridge",
+    ];
+    const lastHook = String(drafts[0]?.hook_formula || drafts[0]?.hookFormula || "");
+    const freshHooks = hookPool.filter((h) => h !== lastHook);
+    const hook = freshHooks[Math.floor(Math.random() * freshHooks.length)] || hookPool[0];
+
     const slot = getDefaultScheduleSlot();
-    const generatedText = await generatePostWithGemini(topic, { hookFormula: hook });
+    const avoidOpenings = drafts.slice(0, 5).map((d) => String(d.content || "").split("\n")[0]).filter(Boolean);
+    const generatedText = await generatePostWithGemini(topic, { hookFormula: hook, avoidOpenings });
     const nowIso = new Date().toISOString();
 
     const newDraft = {

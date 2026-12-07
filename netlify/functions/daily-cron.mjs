@@ -34,7 +34,8 @@ export default async () => {
     .sort((a, b) => b.win - a.win);
   const hookFormula = hooks[0]?.key || "Direct Contrast";
 
-  const content = await generatePostWithGemini(topic, { hookFormula });
+  const avoidOpenings = drafts.slice(0, 5).map((d) => String(d.content || "").split("\n")[0]).filter(Boolean);
+  const content = await generatePostWithGemini(topic, { hookFormula, avoidOpenings });
   const nowIso = new Date().toISOString();
   const draft = {
     id: `draft_${Date.now()}`,
@@ -68,5 +69,5 @@ export default async () => {
 };
 
 export const config = {
-  schedule: "0 4 * * *",
+  schedule: "0 */6 * * *",
 };

@@ -15,6 +15,9 @@ const PUBLORA_BASE = "https://api.publora.com/api/v1";
 const LINKEDIN_UGC_URL = "https://api.linkedin.com/v2/ugcPosts";
 
 const CANDIDATE_GEMINI_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
   "gemini-3.8-flash",
   "gemini-3.6-flash",
   "gemini-3.5-flash-lite",
@@ -479,6 +482,52 @@ export async function callGeminiRaw(prompt) {
   return "";
 }
 
+function buildVariedFallbackPost(topic, options = {}) {
+  const cleanTopic = String(topic || "Autonomous AI Systems").trim();
+  const hook = String(options.hookFormula || "Direct Contrast").trim();
+  const details = String(options.instructions || "").trim();
+  const shortDetail = details ? details.replace(/\s+/g, " ").slice(0, 180) : "";
+
+  const templates = [
+    () =>
+      `Everyone is talking about ${cleanTopic}.\n\n` +
+      `Almost nobody talks about what breaks in production when you actually ship it.\n\n` +
+      (shortDetail
+        ? `${shortDetail}.\n\n`
+        : `Single-path scripts fail silently under real load, rate limits, and state drift.\n\n`) +
+      `The fix is boring engineering: explicit state machines, deterministic validation gates, and human approval checkpoints before irreversible actions.\n\n` +
+      `(${hook}) — What is the hardest failure mode you have hit with ${cleanTopic}?`,
+    () =>
+      `R.I.P. fragile manual workflows for ${cleanTopic}.\n\n` +
+      `In 2026, shipping reliably comes down to three layers:\n` +
+      `1. Idempotent persistence that survives cold starts.\n` +
+      `2. Multi-model failover when primary inference endpoints throttle.\n` +
+      `3. Fast 1-tap human review instead of babysitting terminals.\n\n` +
+      (shortDetail ? `Context from the build: ${shortDetail}.\n\n` : "") +
+      `How are you structuring your stack around ${cleanTopic}?`,
+    () =>
+      `Unpopular opinion on ${cleanTopic}:\n\n` +
+      `Prompt tuning alone will not save a brittle pipeline.\n\n` +
+      `Real reliability comes from measuring every failure mode, logging every outcome, and feeding those signals back into the next generation.\n\n` +
+      (shortDetail ? `Field note: ${shortDetail}.\n\n` : "") +
+      `Where do you draw the line between full autonomy and human-in-the-loop review?`,
+    () =>
+      `Two things changed how I build around ${cleanTopic}:\n\n` +
+      `First, stop trusting silent fallbacks. Every error should surface clearly and trigger a clean recovery path.\n\n` +
+      `Second, keep the feedback loop tight—small, verifiable iterations beat massive rewrites every single week.\n\n` +
+      (shortDetail ? `Recent milestone: ${shortDetail}.\n\n` : "") +
+      `What engineering habit saved you the most time this quarter?`,
+    () =>
+      `Most teams overcomplicate ${cleanTopic} before nailing the basics.\n\n` +
+      `You do not need 12 microservices to get dependable output. You need atomic state writes, strict schema checks, and clear observability when an API drops.\n\n` +
+      (shortDetail ? `Applied lesson: ${shortDetail}.\n\n` : "") +
+      `Keep the core loop simple and the guardrails strict.`,
+  ];
+
+  const idx = Math.floor(Math.random() * templates.length);
+  return scrubVoiceBlacklist(templates[idx]());
+}
+
 export async function generatePostWithGemini(topic, options = {}) {
   const apiKey = getEnv("GEMINI_API_KEY");
   const envModel = getEnv("GEMINI_MODEL");
@@ -491,10 +540,12 @@ export async function generatePostWithGemini(topic, options = {}) {
     learnedGuidance = buildLearnedGuidanceFromState(state);
   } catch (_) {}
 
+  const avoidList = Array.isArray(options.avoidOpenings) ? options.avoidOpenings.filter(Boolean).slice(0, 5) : [];
   const extra = [
     options.hookFormula ? `Hook formula preference: ${options.hookFormula}.` : "",
     options.style ? `Style: ${options.style}.` : "",
     options.instructions ? `Context: ${options.instructions}` : "",
+    avoidList.length ? `Do NOT repeat or closely paraphrase these recent opening lines:\n- ${avoidList.join("\n- ")}` : "",
     learnedGuidance,
   ]
     .filter(Boolean)
@@ -509,12 +560,13 @@ export async function generatePostWithGemini(topic, options = {}) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              generationConfig: { temperature: 0.9 },
               contents: [
                 {
                   parts: [
                     {
                       text:
-                        `Write an authentic founder/engineer LinkedIn post about: "${topic}". ` +
+                        `Write an authentic, original founder/engineer LinkedIn post about: "${topic}". ` +
                         `Rules: 1-2 sentence punchy paragraphs, max 1 em-dash, no corporate buzzwords ` +
                         `(no leverage, utilize, seamless, delve, landscape, paradigm, robust, streamline), optimal length 900-1300 characters.` +
                         (extra ? `\n\n${extra}` : ""),
@@ -540,12 +592,7 @@ export async function generatePostWithGemini(topic, options = {}) {
   }
 
   if (!content) {
-    content = scrubVoiceBlacklist(
-      `Most teams treat AI agents as fancy autocomplete.\n\n` +
-        `The real shift is delegating entire operational loops: automated tests, serverless edge deployments, and 1-tap Slack approval gateways.\n\n` +
-        `When your pipeline runs 24/7 in the cloud, you stop babysitting local servers and focus on system architecture.\n\n` +
-        `How are you automating your daily engineering feedback loops?`
-    );
+    content = buildVariedFallbackPost(topic, options);
   }
 
   return content;

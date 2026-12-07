@@ -243,6 +243,14 @@ test("auto-schedule draft and Vaibhav Growth Studio endpoints work end-to-end", 
   assert.ok(autoData.draft?.id);
   assert.equal(autoData.draft?.status, "pending_approval");
 
+  const autoRes2 = await draftsHandler(
+    authReq("https://example.test/api/drafts/auto-schedule", { method: "POST" })
+  );
+  assert.equal(autoRes2.status, 200);
+  const autoData2 = await autoRes2.json();
+  assert.notEqual(autoData2.draft.topic, autoData.draft.topic);
+  assert.notEqual(autoData2.draft.content, autoData.draft.content);
+
   const gpsRes = await frontierHandler(
     authReq("https://example.test/api/frontierpilot/vaibhav/gps", {
       method: "POST",

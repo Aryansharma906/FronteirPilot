@@ -338,6 +338,7 @@ export function buildLearnedGuidanceFromState(state) {
 }
 
 export function selectTopicFromLearning(topics, state, recentDrafts = []) {
+  const latestTopic = String(recentDrafts[0]?.topic || "").toLowerCase().trim();
   const recentSet = new Set(
     recentDrafts.slice(0, 14).map((d) => String(d.topic || "").toLowerCase().trim())
   );
@@ -346,8 +347,9 @@ export function selectTopicFromLearning(topics, state, recentDrafts = []) {
     recentSet.add(k.toLowerCase().trim());
   }
   const fresh = topics.filter((t) => !recentSet.has(t.toLowerCase().trim()));
-  const pool = fresh.length > 0 ? fresh : topics;
-  const idx = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) % pool.length;
+  let pool = fresh.length > 0 ? fresh : topics.filter((t) => t.toLowerCase().trim() !== latestTopic);
+  if (pool.length === 0) pool = topics;
+  const idx = Math.floor(Math.random() * pool.length);
   return pool[idx];
 }
 
