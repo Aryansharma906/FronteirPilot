@@ -3,7 +3,16 @@
  * Persists drafts in Netlify Blobs and publishes via LinkedIn REST API / Publora.
  */
 
-import { getDraftById, getDrafts, prependDraft, updateDraft, deleteDraft, recordDraftLearning } from "./_store.mjs";
+import {
+  getDraftById,
+  getDrafts,
+  getLearningState,
+  prependDraft,
+  updateDraft,
+  deleteDraft,
+  recordDraftLearning,
+  selectTopicFromLearning,
+} from "./_store.mjs";
 import {
   approveAndPublishDraft,
   buildSlackApprovalBlocks,
@@ -193,6 +202,54 @@ export default async (req) => {
     await sendSlackMessage(`📝 New LinkedIn Post ready for approval: ${topic}`, blocks).catch(() => {});
 
     return jsonResponse({ success: true, draft: newDraft });
+  }
+
+  // 5b. Autonomous scheduler: POST/GET /api/drafts/auto-schedule
+  if ((req.method === "POST" || req.method === "GET") && pathname.endsWith("/auto-schedule")) {
+    const autoTopics = [
+      "Why deterministic state machines beat prompt-only guardrails in production AI",
+      "Designing zero-leak CI/CD gates and atomic persistence for solo-founder systems",
+      "Latency vs safety trade-offs in multi-model LLM inference cascades",
+      "How 1-tap human-in-the-loop Slack workflows replace manual content ops",
+      "Unit economics of running autonomous career & publishing agents on serverless edge",
+    ];
+    const [state, drafts] = await Promise.all([getLearningState(), getDrafts()]);
+    const topic = selectTopicFromLearning(autoTopics, state, drafts);
+    const hooks = Object.entries(state?.weights?.hook_formula || {})
+      .map(([k, w]) => ({ key: k, win: w.alpha / Math.max(1e-6, w.alpha + w.beta) }))
+      .sort((a, b) => b.win - a.win);
+    const hook = hooks[0]?.key || "Proven Hook";
+    const slot = getDefaultScheduleSlot();
+    const generatedText = await generatePostWithGemini(topic, { hookFormula: hook });
+    const nowIso = new Date().toISOString();
+
+    const newDraft = {
+      id: `draft_${Date.now()}`,
+      topic,
+      hookFormula: hook,
+      hook_formula: hook,
+      angle: "Autonomous Edge Scheduled Generation",
+      content: generatedText,
+      status: "pending_approval",
+      version: 1,
+      scheduled_time: slot,
+      scheduledTime: slot,
+      createdAt: nowIso,
+      created_at: nowIso,
+      updated_at: nowIso,
+      characterCount: generatedText.length,
+      char_count: generatedText.length,
+    };
+
+    await prependDraft(newDraft);
+    const blocks = buildSlackApprovalBlocks(newDraft, siteUrl);
+    await sendSlackMessage(`🤖 *[FrontierPilot Auto-Schedule]* Draft queued: ${topic}`, blocks).catch(() => {});
+
+    return jsonResponse({
+      success: true,
+      draft: newDraft,
+      message: "Autonomous post successfully generated and scheduled!",
+    });
   }
 
   // 6. Repurpose Career Milestone into LinkedIn Post: POST /api/drafts/repurpose

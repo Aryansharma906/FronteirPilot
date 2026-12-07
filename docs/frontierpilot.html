@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FrontierPilot — Autonomous Career Radar & AI Cockpit | Orbitron AI</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>FrontierPilot 2.1 — Autonomous Career Radar & AI Cockpit | Orbitron AI</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./assets/bootstrap.min.css">
@@ -75,6 +78,22 @@
       100% {
         transform: scale(0.95);
         box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+      }
+    }
+    /* WCAG 2.2 AA Focus Indicators & Touch Target Ergonomics */
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #38bdf8 !important;
+      outline-offset: 2px !important;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.5) !important;
+    }
+    @media (max-width: 768px) {
+      .nav-btn, .mobile-menu-btn, .btn, .nav-link {
+        min-height: 44px;
+      }
+      .btn-sm {
+        min-height: 38px;
+        padding-top: 8px;
+        padding-bottom: 8px;
       }
     }
     /* Cosmic Dark Global & Bootstrap Overrides */
@@ -212,16 +231,17 @@
       margin-bottom: 18px;
     }
     .brand-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, #0a66c2, #10b981);
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #38bdf8);
       display: flex;
       align-items: center;
       justify-content: center;
       color: white;
       font-weight: 800;
-      font-size: 18px;
+      font-size: 19px;
+      box-shadow: 0 0 16px rgba(99, 102, 241, 0.4);
     }
     .brand-title {
       font-size: 16px;
@@ -304,6 +324,46 @@
       padding: 28px 32px 48px 32px;
       flex: 1;
     }
+    /* Linear / Raycast Style Elements */
+    .raycast-search-trigger {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 9999px;
+      padding: 7px 16px;
+      color: #94a3b8;
+      font-size: 13px;
+      cursor: pointer;
+      min-width: 260px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .raycast-search-trigger:hover {
+      border-color: rgba(99, 102, 241, 0.45);
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      box-shadow: 0 0 20px rgba(99, 102, 241, 0.2);
+    }
+    .raycast-search-trigger kbd {
+      background: rgba(255, 255, 255, 0.08);
+      color: #38bdf8;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 10.5px;
+      font-family: inherit;
+    }
+    .linear-hero-banner {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.14) 0%, rgba(56, 189, 248, 0.08) 50%, rgba(15, 23, 42, 0.8) 100%) !important;
+      border: 1px solid rgba(99, 102, 241, 0.3) !important;
+      border-radius: 16px;
+      padding: 24px 28px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
     /* Cards & Funnel */
     .funnel-grid {
       display: grid;
@@ -312,11 +372,18 @@
       margin-bottom: 24px;
     }
     .funnel-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px 20px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      background: linear-gradient(180deg, rgba(20, 27, 45, 0.75) 0%, rgba(13, 19, 34, 0.85) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+      backdrop-filter: blur(16px);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .funnel-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(99, 102, 241, 0.45) !important;
+      box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.65), 0 0 20px -2px rgba(99, 102, 241, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
     }
     .funnel-label {
       font-size: 11px;
@@ -342,17 +409,19 @@
     }
     /* Opportunities Cards */
     .opp-item-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
+      background: linear-gradient(180deg, rgba(20, 27, 45, 0.75) 0%, rgba(13, 19, 34, 0.85) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      border-radius: 14px;
+      padding: 22px;
       margin-bottom: 16px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.03);
-      transition: all 0.15s ease;
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+      backdrop-filter: blur(16px);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .opp-item-card:hover {
-      border-color: var(--border-strong);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      transform: translateY(-2px);
+      border-color: rgba(99, 102, 241, 0.45) !important;
+      box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.65), 0 0 20px -2px rgba(99, 102, 241, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
     }
     /* Kanban Board */
     .kanban-board {
@@ -406,25 +475,29 @@
       font-weight: 600;
       padding: 6px 14px;
     }
-    /* Studio Switcher Banner */
+    /* Studio Switcher Banner - Linear / Cosmic Redesign */
     .studio-jump-banner {
-      background: linear-gradient(135deg, #0a66c2 0%, #004182 100%);
-      color: white;
-      border-radius: 12px;
-      padding: 14px 20px;
-      margin-bottom: 22px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.18) 0%, rgba(56, 189, 248, 0.12) 100%) !important;
+      color: #f8fafc !important;
+      border: 1px solid rgba(99, 102, 241, 0.35) !important;
+      border-radius: 14px;
+      padding: 16px 24px;
+      margin-bottom: 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      box-shadow: 0 4px 14px rgba(10, 102, 194, 0.2);
+      box-shadow: 0 4px 24px -2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
     }
     /* Activity Chart & Profile Strength */
-    .activity-chart-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px 20px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    .activity-chart-box, .profile-strength-card {
+      background: linear-gradient(180deg, rgba(20, 27, 45, 0.75) 0%, rgba(13, 19, 34, 0.85) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+      backdrop-filter: blur(16px);
     }
     .chart-bars {
       display: flex;
@@ -445,8 +518,9 @@
     .chart-bar {
       width: 100%;
       max-width: 32px;
-      background: linear-gradient(180deg, #0a66c2 0%, #3b82f6 100%);
+      background: linear-gradient(180deg, #6366f1 0%, #38bdf8 100%);
       border-radius: 6px 6px 0 0;
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.35);
       transition: height 0.3s ease;
     }
     .profile-strength-card {
@@ -464,17 +538,22 @@
       margin-bottom: 24px;
     }
     .creator-kpi-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px 20px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      background: linear-gradient(180deg, rgba(20, 27, 45, 0.75) 0%, rgba(13, 19, 34, 0.85) 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+      backdrop-filter: blur(16px);
       display: flex;
       align-items: center;
       gap: 14px;
-      transition: transform 0.15s ease;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .creator-kpi-card:hover { transform: translateY(-2px); }
+    .creator-kpi-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(99, 102, 241, 0.45) !important;
+      box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.65), 0 0 20px -2px rgba(99, 102, 241, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+    }
     .creator-kpi-icon {
       width: 44px;
       height: 44px;
@@ -671,6 +750,19 @@
   </style>
 </head>
 <body>
+<script>
+  // Force purge any stale offline Service Worker cache so user sees new design instantly
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(regs => {
+      for (const reg of regs) {
+        if (reg.active && !reg.active.scriptURL.includes('v2.1')) {
+          reg.unregister();
+        }
+      }
+    });
+  }
+</script>
+
 <a href="#mainContent" class="skip-to-main">Skip to main content</a>
 
 <div class="frontierpilot-wrapper">
@@ -709,35 +801,35 @@
       <span>Master Profile</span>
     </button>
 
-    <div class="nav-section-title mt-4">Workflows & Sync</div>
-    <button class="nav-btn" data-tab="learning" onclick="switchFrontierPilotTab('learning', this)">
-      <i class="bi bi-mortarboard"></i>
-      <span>Skills, Gigs & AI Hub</span>
-    </button>
-    <button class="nav-btn" data-tab="outreach" onclick="switchFrontierPilotTab('outreach', this)">
-      <i class="bi bi-broadcast"></i>
-      <span>Outreach Playbook</span>
+    <div class="nav-section-title mt-4">Growth & Creator</div>
+    <button class="nav-btn" data-tab="creator-studio" onclick="switchFrontierPilotTab('creator-studio', this)">
+      <i class="bi bi-linkedin text-info"></i>
+      <span>LinkedIn Creator Studio</span>
+      <span class="badge bg-primary ms-auto" id="creatorQueueBadge" style="font-size: 10px;">0</span>
     </button>
     <button class="nav-btn" data-tab="ai-stack" onclick="switchFrontierPilotTab('ai-stack', this)">
-      <i class="bi bi-magic"></i>
-      <span>AI Video & JD Stack</span>
+      <i class="bi bi-lightning-charge text-warning"></i>
+      <span>Vaibhav Growth Engine</span>
+    </button>
+    <button class="nav-btn" data-tab="outreach" onclick="switchFrontierPilotTab('outreach', this)">
+      <i class="bi bi-send text-success"></i>
+      <span>Outreach Playbook</span>
+    </button>
+    <button class="nav-btn" data-tab="learning" onclick="switchFrontierPilotTab('learning', this)">
+      <i class="bi bi-mortarboard text-info"></i>
+      <span>Skills & Career Matrix</span>
     </button>
     <button class="nav-btn" data-tab="sync" onclick="switchFrontierPilotTab('sync', this)">
       <i class="bi bi-cloud-arrow-up"></i>
       <span>Cloud Sync Hub</span>
     </button>
-    <button class="nav-btn" data-tab="creator-studio" onclick="switchFrontierPilotTab('creator-studio', this)">
-      <i class="bi bi-linkedin"></i>
-      <span>Creator Studio</span>
-      <span class="badge bg-primary ms-auto" id="creatorQueueBadge" style="font-size: 10px;">0</span>
-    </button>
 
     <div class="mt-auto pt-3 border-top border-secondary border-opacity-25 small text-secondary">
       <div class="d-flex align-items-center gap-2 mb-1">
         <span class="badge bg-success rounded-circle p-1" style="width: 8px; height: 8px;"></span>
-        <span id="sidebarStatusText" class="text-white small">Offline-First Active</span>
+        <span id="sidebarStatusText" class="text-white small fw-semibold">WAL Engine • Active</span>
       </div>
-      <div style="font-size: 11px;">FrontierPilot v2.0 • Orbitron AI</div>
+      <div style="font-size: 11px; color: #64748b;">FrontierPilot 2.1 • Orbitron AI</div>
     </div>
   </aside>
   <div class="mobile-sidebar-backdrop" onclick="toggleMobileSidebar()"></div>
@@ -748,7 +840,7 @@
     <!-- Top Header -->
     <header class="frontierpilot-header">
       <div class="d-flex align-items-center">
-        <button class="btn btn-outline-secondary btn-sm mobile-menu-btn me-2" style="display: none; padding: 6px 10px;" onclick="toggleMobileSidebar()" title="Toggle Menu">
+        <button class="btn btn-outline-secondary btn-sm mobile-menu-btn me-2 d-inline-flex d-lg-none align-items-center justify-content-center" onclick="toggleMobileSidebar()" title="Toggle Menu" aria-label="Toggle Navigation Menu">
           <i class="bi bi-list fs-5"></i>
         </button>
         <div>
@@ -757,46 +849,57 @@
             <li class="breadcrumb-item active text-dark fw-semibold" id="frontierpilotBreadcrumb">Career Radar</li>
           </nav>
           <div class="d-flex align-items-center gap-2">
-            <h4 class="fw-bold mb-0 text-dark" id="viewTitle">Career Overview</h4>
-            <span class="badge border border-success border-opacity-30 fw-semibold d-inline-flex align-items-center" style="background: rgba(16, 185, 129, 0.12); color: #34d399; font-size: 11px;" id="autoSyncBadge" title="Cockpit continuously auto-updates from Netlify Blobs & Slack">
-              <span class="pulse-dot"></span> <span id="autoSyncText">Live</span>
+            <h4 class="fw-bold mb-0 text-dark" id="viewTitle">Career Overview & Applications</h4>
+            <span class="badge bg-success bg-opacity-10 text-success fw-bold border border-success border-opacity-25" id="onlineBadge" style="font-size: 11px;">
+              <i class="bi bi-shield-check me-1"></i> Standalone & Offline Ready
+            </span>
+            <span class="badge border border-success border-opacity-30 fw-semibold d-inline-flex align-items-center" style="background: rgba(16, 185, 129, 0.12); color: #34d399; font-size: 11px;" id="autoSyncBadge" title="Cockpit continuously auto-updates from server, Notion, and Slack">
+              <span class="pulse-dot"></span> <span id="autoSyncText">Auto-Sync: Live</span>
             </span>
           </div>
         </div>
       </div>
-      <!-- Desktop Actions (Clean & Consolidated) -->
+      <!-- Desktop Actions - Linear Refinement -->
       <div class="frontierpilot-header-actions d-none d-lg-flex align-items-center gap-2">
-        <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2 px-3 py-1" onclick="openCommandPalette()" style="font-size: 12px; border-radius: var(--radius-sm);" title="Quick Action & Search (⌘K)">
+        <div class="raycast-search-trigger" onclick="openCommandPalette()" title="Command Palette (⌘K)">
           <i class="bi bi-search"></i>
-          <span>Search</span>
-          <kbd class="bg-light text-muted border px-1" style="font-size: 10px;">⌘K</kbd>
+          <span>Search or command...</span>
+          <kbd>⌘K</kbd>
+        </div>
+        <button class="btn btn-primary btn-sm fw-semibold px-3 py-1 shadow-sm d-inline-flex align-items-center gap-1" onclick="openAddModal()">
+          <i class="bi bi-plus-lg"></i>
+          <span>Track Role</span>
         </button>
-        <button class="btn btn-outline-primary btn-sm fw-semibold px-3" onclick="openAddModal()">
-          <i class="bi bi-plus-lg me-1"></i> Track Role
-        </button>
-        <button class="btn btn-primary btn-sm fw-bold px-3 shadow-sm" onclick="switchFrontierPilotTab('creator-studio')">
-          <i class="bi bi-linkedin me-1"></i> Creator Studio
+        <button class="btn btn-outline-secondary btn-sm fw-semibold px-3 py-1 d-inline-flex align-items-center gap-1" onclick="switchFrontierPilotTab('creator-studio')">
+          <i class="bi bi-linkedin text-info"></i>
+          <span>Creator Studio</span>
         </button>
         <div class="dropdown">
-          <button class="btn btn-outline-secondary btn-sm dropdown-toggle px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="More Tools & Sync">
-            <i class="bi bi-sliders me-1"></i> Tools
+          <button class="btn btn-outline-secondary btn-sm px-2 py-1 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Integrations & Tools">
+            <i class="bi bi-grid-3x3-gap"></i>
           </button>
-          <ul class="dropdown-menu dropdown-menu-end shadow-lg" style="min-width: 210px; font-size: 13px;">
-            <li><button class="dropdown-item py-2" onclick="openJdModal()"><i class="bi bi-magic text-warning me-2"></i>Paste JD (AI Stack)</button></li>
-            <li><button class="dropdown-item py-2" onclick="dispatchSlackDigest()"><i class="bi bi-slack text-info me-2"></i>Send Slack Digest</button></li>
-            <li><button class="dropdown-item py-2" onclick="triggerFrontierPilotFullSync()"><i class="bi bi-cloud-arrow-up text-primary me-2"></i>Cloud Sync</button></li>
-            <li><button class="dropdown-item py-2" onclick="pullNotionUpdates()"><i class="bi bi-arrow-down-circle text-info me-2"></i>Pull Notion</button></li>
-            <li><button class="dropdown-item py-2" onclick="syncWixCms()"><i class="bi bi-globe text-light me-2"></i>Sync Wix CMS</button></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><button class="dropdown-item py-2 text-danger" onclick="lockStudioSession()"><i class="bi bi-lock me-2"></i>Lock Studio</button></li>
+          <ul class="dropdown-menu dropdown-menu-end shadow-lg" style="background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(255, 255, 255, 0.12); backdrop-filter: blur(16px);">
+            <li><h6 class="dropdown-header text-muted small text-uppercase" style="font-size: 10px;">Quick Utilities</h6></li>
+            <li><a class="dropdown-item small text-light" href="#" onclick="openJdModal(); return false;"><i class="bi bi-magic text-warning me-2"></i> Paste Job Description</a></li>
+            <li><a class="dropdown-item small text-light" href="#" onclick="dispatchSlackDigest(); return false;"><i class="bi bi-slack text-warning me-2"></i> Send Slack Digest Card</a></li>
+            <li><hr class="dropdown-divider border-secondary border-opacity-25"></li>
+            <li><h6 class="dropdown-header text-muted small text-uppercase" style="font-size: 10px;">Cloud Synchronization</h6></li>
+            <li><a class="dropdown-item small text-light" href="#" onclick="triggerFrontierPilotFullSync(); return false;"><i class="bi bi-cloud-arrow-up text-primary me-2"></i> 5-Way Cloud Sync</a></li>
+            <li><a class="dropdown-item small text-light" href="#" onclick="pullNotionUpdates(); return false;"><i class="bi bi-arrow-down-circle text-info me-2"></i> Pull Notion Updates</a></li>
+            <li><a class="dropdown-item small text-light" href="#" onclick="syncWixCms(); return false;"><i class="bi bi-globe text-success me-2"></i> Push to Wix Headless</a></li>
           </ul>
         </div>
-        <div id="firebaseAuthContainer" class="d-inline-flex align-items-center ms-1"></div>
+        <a href="/logout" class="btn btn-outline-danger btn-sm p-1 px-2" title="Lock & sign out">
+          <i class="bi bi-box-arrow-right"></i>
+        </a>
       </div>
       <!-- Mobile Quick Actions -->
       <div class="d-flex d-lg-none align-items-center gap-1">
         <button class="btn btn-outline-secondary btn-sm p-2" onclick="openCommandPalette()" title="Search">
           <i class="bi bi-search"></i>
+        </button>
+        <button class="btn btn-outline-warning btn-sm p-2" onclick="dispatchSlackDigest()" title="Slack Digest">
+          <i class="bi bi-slack"></i>
         </button>
         <button class="btn btn-primary btn-sm px-2 py-1 fw-bold" onclick="switchFrontierPilotTab('creator-studio')" style="font-size: 12px;">
           <i class="bi bi-linkedin"></i>
@@ -807,23 +910,37 @@
     <!-- Body Container -->
     <div class="frontierpilot-body">
 
+      <!-- Linear Executive Hero Banner -->
+      <div class="linear-hero-banner d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge rounded-pill bg-primary px-2 py-1 fw-bold" style="font-size: 10px; letter-spacing: 0.6px;">FRONTIERPILOT 2.1</span>
+            <span class="text-secondary small fw-medium">Executive Autonomous Radar & Creator Cockpit</span>
+            <span class="pulse-dot ms-1"></span>
+            <span class="text-success small fw-semibold" style="font-size: 11px;">SQLITE WAL ACTIVE</span>
+          </div>
+          <h2 class="mb-1 fw-bold text-white" style="letter-spacing: -0.02em; font-size: 26px;">Career Command Center</h2>
+          <p class="text-secondary mb-0 small" style="max-width: 620px;">
+            Targeting frontier AI Systems & Product roles. Real-time ATS alignment, 1-tap Slack approval cards, and LinkedIn thought-leadership generation.
+          </p>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <button class="btn btn-primary btn-sm fw-semibold px-3 py-2 shadow-sm d-inline-flex align-items-center gap-2" onclick="openFrontierPilotModal('frontierpilotTrackModal')">
+            <i class="bi bi-plus-lg"></i>
+            <span>Track Role</span>
+          </button>
+          <button class="btn btn-outline-light btn-sm fw-semibold px-3 py-2 d-inline-flex align-items-center gap-2" onclick="switchFrontierPilotTab('creator-studio')">
+            <i class="bi bi-linkedin text-info"></i>
+            <span>Creator Hub</span>
+          </button>
+          <button class="btn btn-dark btn-sm fw-semibold px-3 py-2 border border-secondary border-opacity-25" onclick="triggerFrontierPilotFullSync()">
+            <i class="bi bi-cloud-arrow-up text-primary me-1"></i> Sync Hub
+          </button>
+        </div>
+      </div>
+
       <!-- TAB 1: DASHBOARD -->
       <div id="tabDashboard">
-        <!-- Clean Welcome Hero Card -->
-        <div class="card mb-4 p-4 border-0 shadow-sm" style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(56, 189, 248, 0.06) 100%); border-radius: 16px; border: 1px solid rgba(99, 102, 241, 0.25) !important;">
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <div>
-              <div class="text-uppercase fw-bold text-primary small mb-1" style="font-size: 11px; letter-spacing: 1.2px;">Orbitron AI • 24/7 Cloud Cockpit</div>
-              <h2 class="mb-1 fw-bold text-dark" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif; font-size: 24px;">Welcome back, Aryan</h2>
-              <p class="text-secondary mb-0 small" style="max-width: 600px;">
-                Live opportunity radar, tailored resume synthesis, and direct LinkedIn publishing — synced via Netlify Blobs &amp; Slack.
-              </p>
-            </div>
-            <button class="btn btn-outline-primary btn-sm fw-semibold px-3 py-2" onclick="triggerFrontierPilotFullSync()">
-              <i class="bi bi-arrow-repeat me-1"></i> Sync Now
-            </button>
-          </div>
-        </div>
         <!-- 4 Funnel Metric Cards -->
         <div class="funnel-grid">
           <div class="funnel-card">
@@ -936,7 +1053,7 @@
             <small class="text-secondary">Drag or click arrows to transition opportunities across your hiring pipeline</small>
           </div>
           <div class="d-flex gap-2">
-            <input type="text" id="kanbanSearch" class="form-control form-control-sm" placeholder="Filter by company or role..." oninput="renderKanbanBoard()" style="max-width: 250px;">
+            <input type="text" id="kanbanSearch" aria-label="Filter Kanban board by company or role" class="form-control form-control-sm" placeholder="Filter by company or role..." oninput="renderKanbanBoard()" style="max-width: 250px;">
           </div>
         </div>
 
@@ -953,8 +1070,8 @@
             <small class="text-secondary">AI evaluation, system match scoring, and complete application asset generation</small>
           </div>
           <div class="d-flex gap-2 flex-wrap">
-            <input type="text" id="rolesSearch" class="form-control form-control-sm" placeholder="Search title or company..." oninput="renderAllRoles()" style="min-width: 220px;">
-            <select id="rolesFilter" class="form-select form-select-sm" onchange="renderAllRoles()" style="min-width: 190px;">
+            <input type="text" id="rolesSearch" aria-label="Search all opportunities by title or company" class="form-control form-control-sm" placeholder="Search title or company..." oninput="renderAllRoles()" style="min-width: 220px;">
+            <select id="rolesFilter" aria-label="Filter opportunities by category" class="form-select form-select-sm" onchange="renderAllRoles()" style="min-width: 190px;">
               <option value="all">All Tracks (22 Opportunities)</option>
               <option value="india">🇮🇳 India (Delhi-NCR / Bengaluru)</option>
               <option value="remote">🌐 Global Remote Fellowships</option>
@@ -985,7 +1102,7 @@
           <div class="col-md-4">
             <div class="card p-3 border shadow-sm mb-3">
               <h6 class="fw-bold text-dark">Select Target Opportunity</h6>
-              <select id="resumeRoleSelector" class="form-select form-select-sm mb-3" onchange="updateResumePreview()"></select>
+              <select id="resumeRoleSelector" aria-label="Select target role for resume optimization" class="form-select form-select-sm mb-3" onchange="updateResumePreview()"></select>
               <div class="d-grid gap-2">
                 <button class="btn btn-primary btn-sm fw-bold" onclick="copyActiveResume()">
                   <i class="bi bi-clipboard me-1"></i> Copy Markdown Resume
@@ -1178,16 +1295,16 @@
           <div class="row g-3 mb-3">
             <div class="col-md-6">
               <label class="form-label small fw-bold text-dark">Target Company / Lab:</label>
-              <input type="text" id="inlineJdCompany" class="form-control" placeholder="e.g. Anthropic, Google DeepMind, OpenAI, Scale AI">
+              <input type="text" id="inlineJdCompany" aria-label="Target company name for instant JD alignment" class="form-control" placeholder="e.g. Anthropic, Google DeepMind, OpenAI, Scale AI">
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-bold text-dark">Target Role Title:</label>
-              <input type="text" id="inlineJdRole" class="form-control" placeholder="e.g. AI Systems & Evaluation Engineer">
+              <input type="text" id="inlineJdRole" aria-label="Target job title for instant JD alignment" class="form-control" placeholder="e.g. AI Systems & Evaluation Engineer">
             </div>
           </div>
           <div class="mb-3">
             <label class="form-label small fw-bold text-dark">Paste Full Job Description (JD):</label>
-            <textarea id="inlineJdText" class="form-control font-monospace small" rows="8" placeholder="Paste the full job posting requirements, responsibilities, and tech stack here..."></textarea>
+            <textarea id="inlineJdText" aria-label="Job description requirements and tech stack" class="form-control font-monospace small" rows="8" placeholder="Paste the full job posting requirements, responsibilities, and tech stack here..."></textarea>
           </div>
           <div class="d-flex gap-2">
             <button class="btn btn-primary fw-bold py-2 px-4 shadow-sm" onclick="runInlineAiJdAnalysis()">
@@ -1245,6 +1362,237 @@
               </div>
             </div>
           </div>
+
+        </div>
+
+        <!-- VAIBHAV SISINTY GROWTH STUDIO & GPS SUITE -->
+        <div class="card p-4 border shadow-sm mb-4" style="background: white; border-radius: 12px;">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+              <span class="badge bg-primary text-uppercase fw-bold" style="font-size: 10px;">⚡ Vaibhav Sisinty Framework</span>
+              <h4 class="fw-bold text-dark mb-1">🚀 Growth Studio & GPS Engineering Suite</h4>
+              <p class="small text-secondary mb-0">Autonomous career automation: GPS stress-testing, Google XYZ ATS metrics, 90-day proof-of-work PRDs, 3-sentence recruiter outreach, and 60-second viral video short scripts.</p>
+            </div>
+            <span class="badge border border-primary border-opacity-30 text-primary fw-semibold px-3 py-2" style="background: rgba(99, 102, 241, 0.08);">
+              <i class="bi bi-cpu me-1"></i> Gemini 2.5 Flash Powered
+            </span>
+          </div>
+
+          <!-- Subtab Pills -->
+          <ul class="nav nav-pills mb-3 gap-2 border-bottom pb-2" id="vaibhavSubtabs">
+            <li class="nav-item">
+              <button class="nav-link active fw-bold btn-sm" onclick="switchVaibhavSubtab('vGps', this)">
+                <i class="bi bi-shield-check me-1"></i> 1. GPS Auditor
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link fw-bold btn-sm" onclick="switchVaibhavSubtab('vXyz', this)">
+                <i class="bi bi-calculator me-1"></i> 2. Google XYZ ATS
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link fw-bold btn-sm" onclick="switchVaibhavSubtab('vPrd', this)">
+                <i class="bi bi-file-earmark-code me-1"></i> 3. 90-Day PRD Proof-of-Work
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link fw-bold btn-sm" onclick="switchVaibhavSubtab('vDm', this)">
+                <i class="bi bi-chat-left-dots me-1"></i> 4. 3-Sentence Recruiter DM
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link fw-bold btn-sm" onclick="switchVaibhavSubtab('vVideo', this)">
+                <i class="bi bi-camera-video me-1"></i> 5. 60s Video Short Script
+              </button>
+            </li>
+          </ul>
+
+          <!-- SUBTAB 1: GPS AUDITOR -->
+          <div id="vGps" class="vaibhav-panel">
+            <div class="row g-3">
+              <div class="col-lg-6">
+                <label class="form-label small fw-bold text-dark">LinkedIn Post Draft or Resume Bullet to Audit:</label>
+                <textarea id="vaibhavGpsInput" aria-label="Input draft or bullet point for GPS audit" class="form-control font-monospace small mb-2" rows="7" placeholder="Paste your draft or bullet point here to run the Gaslight, Pushback, Stress-Test audit..."></textarea>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-primary btn-sm fw-bold shadow-sm" id="btnRunGps" onclick="runVaibhavGpsAudit()">
+                    <i class="bi bi-search me-1"></i> Run GPS Audit
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" onclick="fillVaibhavGpsSample()">
+                    <i class="bi bi-magic me-1"></i> Load Sample Draft
+                  </button>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <label class="form-label small fw-bold text-dark">GPS Diagnostic & Polished Output:</label>
+                <div id="vaibhavGpsOutput" class="p-3 bg-light border rounded small" style="min-height: 190px; max-height: 380px; overflow-y: auto;">
+                  <span class="text-muted fst-italic">Audit report will appear here. The engine checks Gaslight authenticity, pushes back on missing impact metrics, and roleplays a skeptical VP of Engineering.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 2: GOOGLE XYZ ATS BUILDER -->
+          <div id="vXyz" class="vaibhav-panel d-none">
+            <div class="row g-3">
+              <div class="col-lg-6">
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Raw Bullet / Task Performed:</label>
+                  <input type="text" id="vaibhavXyzRaw" aria-label="Raw bullet point for XYZ formula" class="form-control form-control-sm" placeholder="e.g. Evaluated AI models and tested prompt security">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Impact Metric (Measurable Y):</label>
+                  <input type="text" id="vaibhavXyzMetric" aria-label="Quantified metric or business outcome" class="form-control form-control-sm" placeholder="e.g. 18% reduction in jailbreak vulnerability">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-bold text-dark">Action Taken / Tooling (Doing Z):</label>
+                  <input type="text" id="vaibhavXyzAction" aria-label="Specific action, technologies, and methodologies" class="form-control form-control-sm" placeholder="e.g. designing automated adversarial test harnesses with Python and PyTorch">
+                </div>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-primary btn-sm fw-bold shadow-sm" id="btnRunXyz" onclick="runVaibhavXyzConvert()">
+                    <i class="bi bi-lightning-charge me-1"></i> Convert to Google XYZ
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" onclick="fillVaibhavXyzSample()">
+                    <i class="bi bi-magic me-1"></i> Load Aryan Sharma Sample
+                  </button>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <label class="form-label small fw-bold text-dark">Google XYZ ATS-Compliant Bullets:</label>
+                <div id="vaibhavXyzOutput" class="p-3 bg-light border rounded small" style="min-height: 190px; max-height: 320px; overflow-y: auto;">
+                  <span class="text-muted fst-italic">Formatted XYZ bullets will appear here ready to paste into your resume.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 3: 90-DAY TACTICAL PROOF-OF-WORK PRD -->
+          <div id="vPrd" class="vaibhav-panel d-none">
+            <div class="row g-3">
+              <div class="col-lg-5">
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Target Company / Organization:</label>
+                  <input type="text" id="vaibhavPrdCompany" aria-label="Target company for Proof-of-Work PRD" class="form-control form-control-sm" placeholder="e.g. Scale AI, Anthropic, Google DeepMind">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Target Role Title:</label>
+                  <input type="text" id="vaibhavPrdRole" aria-label="Target role for Proof-of-Work PRD" class="form-control form-control-sm" placeholder="e.g. AI Systems & Evaluation Engineer">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-bold text-dark">Core Problem Statement / Bottleneck:</label>
+                  <textarea id="vaibhavPrdProblem" aria-label="Specific company problem or bottleneck to solve" class="form-control form-control-sm" rows="3" placeholder="e.g. High latency in automated safety evaluation pipelines and edge-case hallucination detection"></textarea>
+                </div>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-success btn-sm fw-bold shadow-sm" id="btnRunPrd" onclick="runVaibhavPrdGenerate()">
+                    <i class="bi bi-file-earmark-check me-1"></i> Generate 90-Day PRD
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" onclick="fillVaibhavPrdSample()">
+                    <i class="bi bi-magic me-1"></i> Load Sample Lab
+                  </button>
+                </div>
+              </div>
+              <div class="col-lg-7">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label class="form-label small fw-bold text-dark mb-0">Tactical 90-Day Proof-of-Work PRD:</label>
+                  <button class="btn btn-outline-primary btn-sm py-0" onclick="copyTextElement('vaibhavPrdOutputText')">📋 Copy Markdown</button>
+                </div>
+                <div id="vaibhavPrdOutput" class="p-3 bg-light border rounded small" style="min-height: 220px; max-height: 380px; overflow-y: auto;">
+                  <pre id="vaibhavPrdOutputText" class="font-monospace small mb-0" style="white-space: pre-wrap;"><span class="text-muted fst-italic">Complete 90-Day execution roadmap (Weeks 1-4, 5-8, 9-12) diagnosing the company's real bottlenecks instead of sending a generic resume.</span></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 4: 3-SENTENCE FOUNDER OUTREACH DM -->
+          <div id="vDm" class="vaibhav-panel d-none">
+            <div class="row g-3">
+              <div class="col-lg-5">
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Recipient Name:</label>
+                  <input type="text" id="vaibhavDmName" aria-label="Recipient first name" class="form-control form-control-sm" placeholder="e.g. Alex, Maya, Satya">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Company / Organization:</label>
+                  <input type="text" id="vaibhavDmCompany" aria-label="Recipient company name" class="form-control form-control-sm" placeholder="e.g. Scale AI">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Recent Win / Hook:</label>
+                  <input type="text" id="vaibhavDmWin" aria-label="Recipient recent win or company milestone" class="form-control form-control-sm" placeholder="e.g. recent paper on jailbreak defense benchmarks">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Relevant Credential / Skill:</label>
+                  <input type="text" id="vaibhavDmSkill" aria-label="Your core relevant technical skill or track record" class="form-control form-control-sm" placeholder="e.g. benchmark evaluations at Handshake & prompt injection research">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-bold text-dark">Value Asset / Proof-of-Work:</label>
+                  <input type="text" id="vaibhavDmAsset" aria-label="High-value free proof-of-work asset" class="form-control form-control-sm" placeholder="e.g. 1-page evaluation architecture proposal">
+                </div>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-primary btn-sm fw-bold shadow-sm" id="btnRunDm" onclick="runVaibhavDmGenerate()">
+                    <i class="bi bi-send me-1"></i> Generate 3-Sentence DM
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" onclick="fillVaibhavDmSample()">
+                    <i class="bi bi-magic me-1"></i> Load Aryan Sharma Sample
+                  </button>
+                </div>
+              </div>
+              <div class="col-lg-7">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label class="form-label small fw-bold text-dark mb-0">High-Converting Direct Message:</label>
+                  <button class="btn btn-outline-primary btn-sm py-0" onclick="copyTextElement('vaibhavDmOutputText')">📋 Copy</button>
+                </div>
+                <div id="vaibhavDmOutput" class="p-3 bg-light border rounded" style="min-height: 180px;">
+                  <div id="vaibhavDmOutputText" class="font-monospace small bg-white p-3 border rounded mb-2" style="white-space: pre-wrap; line-height: 1.6;">
+                    <span class="text-muted fst-italic">Ultra-concise 3-sentence DM adhering strictly to the Vaibhav Sisinty founder outreach formula.</span>
+                  </div>
+                  <div class="small text-muted" id="vaibhavDmMeta"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 5: 60S VIRAL VIDEO SHORT SCRIPT -->
+          <div id="vVideo" class="vaibhav-panel d-none">
+            <div class="row g-3">
+              <div class="col-lg-5">
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Video Topic:</label>
+                  <input type="text" id="vaibhavVideoTopic" aria-label="Core topic for viral career video" class="form-control form-control-sm" placeholder="e.g. Why 90% of AI Resumes Get Rejected">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Contrarian Insight:</label>
+                  <input type="text" id="vaibhavVideoContrarian" aria-label="Contrarian angle or counter-intuitive truth" class="form-control form-control-sm" placeholder="e.g. Resumes are dead; only 90-day proof-of-work PRDs cut through the noise">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-bold text-dark">Proof Point / Credential:</label>
+                  <input type="text" id="vaibhavVideoProof" aria-label="Proof points or quantifiable metrics" class="form-control form-control-sm" placeholder="e.g. Closed Handshake AI contract & evaluated thousands of model prompts">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-bold text-dark">Call to Action (CTA):</label>
+                  <input type="text" id="vaibhavVideoCta" aria-label="Call to action" class="form-control form-control-sm" placeholder="e.g. Comment 'PRD' and I'll send you the exact template">
+                </div>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-warning btn-sm fw-bold shadow-sm text-dark" id="btnRunVideo" onclick="runVaibhavShortGenerate()">
+                    <i class="bi bi-camera-video me-1"></i> Generate 60s Script
+                  </button>
+                  <button class="btn btn-outline-secondary btn-sm" onclick="fillVaibhavVideoSample()">
+                    <i class="bi bi-magic me-1"></i> Load Viral Sample
+                  </button>
+                </div>
+              </div>
+              <div class="col-lg-7">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label class="form-label small fw-bold text-dark mb-0">60-Second Video Short Script & Prompts:</label>
+                  <button class="btn btn-outline-primary btn-sm py-0" onclick="copyTextElement('vaibhavVideoOutputText')">📋 Copy Script</button>
+                </div>
+                <div id="vaibhavVideoOutput" class="p-3 bg-light border rounded small" style="min-height: 220px; max-height: 380px; overflow-y: auto;">
+                  <div id="vaibhavVideoOutputText" class="font-monospace small" style="white-space: pre-wrap;">
+                    <span class="text-muted fst-italic">Structured 60-second video script with exact timestamps: Hook (0-3s), Agony (3-15s), Contrarian Twist (15-40s), Proof (40-52s), CTA (52-60s), plus Midjourney/Sora scene prompt.</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
 
@@ -1936,7 +2284,7 @@ Specializing in evaluating large language model outputs for reasoning accuracy, 
                   <button class="btn btn-sm btn-outline-secondary text-dark fw-semibold rounded-pill px-3" onclick="filterCreatorDrafts('rejected', this)">Rejected</button>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                  <input type="text" id="creatorSearchInput" class="form-control form-control-sm" placeholder="Search queue..." oninput="renderCreatorDraftsList()" style="width: 160px; border-radius: 8px;">
+                  <input type="text" id="creatorSearchInput" aria-label="Search drafts and posts queue" class="form-control form-control-sm" placeholder="Search queue..." oninput="renderCreatorDraftsList()" style="width: 160px; border-radius: 8px;">
                   <button class="btn btn-outline-primary btn-sm fw-bold" onclick="loadCreatorStudio()" title="Refresh Queue">
                     <i class="bi bi-arrow-clockwise"></i>
                   </button>
@@ -1975,7 +2323,7 @@ Specializing in evaluating large language model outputs for reasoning accuracy, 
                   Repurpose from getHired Career Hub
                 </label>
                 <div class="d-flex gap-2">
-                  <select id="repurposeSourceSelect" class="form-select form-select-sm" style="border-radius: 8px;">
+                  <select id="repurposeSourceSelect" aria-label="Select opportunity or milestone source to repurpose" class="form-select form-select-sm" style="border-radius: 8px;">
                     <option value="">Select Opportunity, Publication or Project...</option>
                   </select>
                   <button class="btn btn-info btn-sm fw-bold text-nowrap text-white shadow-sm" onclick="repurposeSelectedCareerItem()">
@@ -1988,25 +2336,44 @@ Specializing in evaluating large language model outputs for reasoning accuracy, 
               <!-- Topic & Hook Configuration -->
               <div class="mb-3">
                 <label class="form-label small fw-bold text-dark mb-1">Core Topic / Architectural Angle</label>
-                <input type="text" id="composerTopic" class="form-control form-control-sm" placeholder="e.g. Why small AI teams beat 50-person agencies" style="border-radius: 8px;">
+                <input type="text" id="composerTopic" aria-label="Post topic or thesis" class="form-control form-control-sm" placeholder="e.g. Why small AI teams beat 50-person agencies" style="border-radius: 8px;">
               </div>
 
               <div class="row g-2 mb-3">
                 <div class="col-6">
                   <label class="form-label small fw-bold text-dark mb-1">2026 Hook Formula</label>
-                  <select id="composerHookFormula" class="form-select form-select-sm" style="border-radius: 8px;">
-                    <option value="Formula #1: Contrarian Take">#1 Contrarian Take</option>
-                    <option value="Formula #2: Framework Reveal">#2 Framework Reveal</option>
-                    <option value="Formula #3: Curiosity Gap">#3 Curiosity Gap</option>
-                    <option value="Formula #4: Personal Vulnerability to Lesson">#4 Personal Vulnerability</option>
-                    <option value="Formula #5: Data Shock">#5 Data Shock</option>
-                    <option value="Formula #6: Before vs After Paradigm">#6 Before vs After</option>
-                    <option value="Formula #7: Tactical Playbook Breakdown">#7 Tactical Playbook</option>
+                  <select id="composerHookFormula" aria-label="Select hook formula" class="form-select form-select-sm" style="border-radius: 8px;">
+                    <optgroup label="Thought Leadership (F01–F10)">
+                      <option value="F01 Platform Risk Anaphora">F01 Platform Risk Anaphora</option>
+                      <option value="F02 R.I.P. Category Obituary">F02 R.I.P. Category Obituary</option>
+                      <option value="F03 Year-over-Year Pivot">F03 Year-over-Year Pivot</option>
+                      <option value="F04 Time-Anchor Confession">F04 Time-Anchor Confession</option>
+                      <option value="F05 Self-Proving Meta">F05 Self-Proving Meta</option>
+                      <option value="F06 Comment-Gate Lead Magnet">F06 Comment-Gate Lead Magnet</option>
+                      <option value="F07 Odd-Precision Money Ledger">F07 Odd-Precision Money Ledger</option>
+                      <option value="F08 Paid-vs-Free Reversal">F08 Paid-vs-Free Reversal</option>
+                      <option value="F09 Curiosity-Gap Teaser">F09 Curiosity-Gap Teaser</option>
+                      <option value="F10 Contrarian + Historical Receipts">F10 Contrarian + Historical Receipts</option>
+                    </optgroup>
+                    <optgroup label="2026 Corpus (F11–F16)">
+                      <option value="F11 Emotional Cold-Open">F11 Emotional Cold-Open</option>
+                      <option value="F12 Permission Slip">F12 Permission Slip</option>
+                      <option value="F13 Bait-and-Switch Reversal">F13 Bait-and-Switch Reversal</option>
+                      <option value="F14 Named Gratitude / Tribute">F14 Named Gratitude / Tribute</option>
+                      <option value="F15 Explain-to-Kids Simplification">F15 Explain-to-Kids Simplification</option>
+                      <option value="F16 Status-Strip Humility">F16 Status-Strip Humility</option>
+                    </optgroup>
+                    <optgroup label="Founders Edition (F17–F20)">
+                      <option value="F17 Controlled A/B Anecdote">F17 Controlled A/B Anecdote</option>
+                      <option value="F18 False-Binary Dissolve">F18 False-Binary Dissolve</option>
+                      <option value="F19 Anecdote-Meets-Evidence Bridge">F19 Anecdote-Meets-Evidence Bridge</option>
+                      <option value="F20 Diverging-Curves Close">F20 Diverging-Curves Close</option>
+                    </optgroup>
                   </select>
                 </div>
                 <div class="col-6">
                   <label class="form-label small fw-bold text-dark mb-1">Author Voice</label>
-                  <select id="composerStyle" class="form-select form-select-sm" style="border-radius: 8px;">
+                  <select id="composerStyle" aria-label="Select writing style preset" class="form-select form-select-sm" style="border-radius: 8px;">
                     <option value="Aryan Sharma Systems Depth + Vaibhav Sisinty Growth Storytelling">Aryan Systems + Vaibhav Growth</option>
                     <option value="Pure Senior Systems Architect">Senior Systems Architect</option>
                     <option value="Raj Shamani Unit Economics + Founder Story">Founder Unit Economics</option>
@@ -2039,7 +2406,7 @@ Specializing in evaluating large language model outputs for reasoning accuracy, 
 
               <!-- Main Post Textarea -->
               <div class="mb-3">
-                <textarea id="composerContent" class="form-control" rows="8" placeholder="Draft your thought-leadership post here, or generate above with Gemini..." oninput="runLiveComplianceAudit()" style="font-size: 13.5px; line-height: 1.6; border-radius: 8px;"></textarea>
+                <textarea id="composerContent" aria-label="Post content draft" class="form-control" rows="8" placeholder="Draft your thought-leadership post here, or generate above with Gemini..." oninput="runLiveComplianceAudit()" style="font-size: 13.5px; line-height: 1.6; border-radius: 8px;"></textarea>
                 <input type="hidden" id="composerEditingDraftId" value="">
               </div>
 
@@ -2062,9 +2429,14 @@ Specializing in evaluating large language model outputs for reasoning accuracy, 
                     <i class="bi bi-slack me-1"></i> Send to Slack
                   </button>
                 </div>
-                <button class="btn btn-primary btn-sm fw-bold shadow-sm" onclick="instantPublishFromComposer()">
-                  <i class="bi bi-linkedin me-1"></i> Instant Publish to LinkedIn
-                </button>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-outline-success btn-sm fw-bold flex-fill" onclick="autoScheduleNewPost()">
+                    <i class="bi bi-calendar-plus me-1"></i> Auto-Schedule Post
+                  </button>
+                  <button class="btn btn-primary btn-sm fw-bold flex-fill" onclick="instantPublishFromComposer()">
+                    <i class="bi bi-linkedin me-1"></i> Instant Publish
+                  </button>
+                </div>
               </div>
 
             </div>
@@ -2171,17 +2543,17 @@ Specializing in evaluating large language model outputs for reasoning accuracy, 
       <div class="modal-body">
         <div class="mb-2">
           <label class="form-label small fw-bold">Role Title <span class="text-danger">*</span>:</label>
-          <input type="text" id="addRoleTitle" class="form-control form-control-sm" placeholder="e.g. Distributed Systems Intern" required>
+          <input type="text" id="addRoleTitle" aria-label="Opportunity title" class="form-control form-control-sm" placeholder="e.g. Distributed Systems Intern" required>
           <div class="invalid-feedback" style="font-size: 11px;">Please enter a role title.</div>
         </div>
         <div class="mb-2">
           <label class="form-label small fw-bold">Organization / Company <span class="text-danger">*</span>:</label>
-          <input type="text" id="addRoleOrg" class="form-control form-control-sm" placeholder="e.g. Anthropic, Google, CERN" required>
+          <input type="text" id="addRoleOrg" aria-label="Organization or company name" class="form-control form-control-sm" placeholder="e.g. Anthropic, Google, CERN" required>
           <div class="invalid-feedback" style="font-size: 11px;">Please enter an organization or company name.</div>
         </div>
         <div class="mb-2">
           <label class="form-label small fw-bold">Category:</label>
-          <select id="addRoleCat" class="form-select form-select-sm">
+          <select id="addRoleCat" aria-label="Opportunity category" class="form-select form-select-sm">
             <option>AI / ML Fellowship</option>
             <option>Software Engineering Internship</option>
             <option>Systems & Infrastructure</option>
@@ -2190,15 +2562,15 @@ Specializing in evaluating large language model outputs for reasoning accuracy, 
         </div>
         <div class="mb-2">
           <label class="form-label small fw-bold">Deadline:</label>
-          <input type="text" id="addRoleDeadline" class="form-control form-control-sm" placeholder="e.g. Rolling or March 31">
+          <input type="text" id="addRoleDeadline" aria-label="Application deadline" class="form-control form-control-sm" placeholder="e.g. Rolling or March 31">
         </div>
         <div class="mb-2">
           <label class="form-label small fw-bold">Comp / Stipend:</label>
-          <input type="text" id="addRoleStipend" class="form-control form-control-sm" placeholder="e.g. $10,000/mo or Competitive">
+          <input type="text" id="addRoleStipend" aria-label="Stipend or compensation" class="form-control form-control-sm" placeholder="e.g. $10,000/mo or Competitive">
         </div>
         <div class="mb-2">
           <label class="form-label small fw-bold">Portal URL:</label>
-          <input type="text" id="addRoleUrl" class="form-control form-control-sm" placeholder="https://...">
+          <input type="text" id="addRoleUrl" aria-label="Application URL" class="form-control form-control-sm" placeholder="https://...">
         </div>
       </div>
       <div class="modal-footer">
@@ -2241,16 +2613,16 @@ Specializing in evaluating large language model outputs for reasoning accuracy, 
         <div class="row g-2 mb-2">
           <div class="col-md-6">
             <label class="form-label small fw-bold">Company / Organization:</label>
-            <input type="text" id="jdCompany" class="form-control form-control-sm" placeholder="e.g. Scale AI, Cohere, Cursor">
+            <input type="text" id="jdCompany" aria-label="Target company name" class="form-control form-control-sm" placeholder="e.g. Scale AI, Cohere, Cursor">
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-bold">Role Title:</label>
-            <input type="text" id="jdRole" class="form-control form-control-sm" placeholder="e.g. Model Evaluation Engineer">
+            <input type="text" id="jdRole" aria-label="Target job title" class="form-control form-control-sm" placeholder="e.g. Model Evaluation Engineer">
           </div>
         </div>
         <div class="mb-3">
           <label class="form-label small fw-bold">Paste Full Job Description (JD):</label>
-          <textarea id="jdText" class="form-control font-monospace small" rows="7" placeholder="Paste the responsibilities, requirements, qualifications, and tech stack here..."></textarea>
+          <textarea id="jdText" aria-label="Full job description text" class="form-control font-monospace small" rows="7" placeholder="Paste the responsibilities, requirements, qualifications, and tech stack here..."></textarea>
         </div>
         <div class="d-grid mb-3">
           <button class="btn btn-primary fw-bold py-2 shadow-sm" onclick="runAiJdAnalysis()">
@@ -2867,7 +3239,7 @@ function initFrontierPilotData() {
     const local = localStorage.getItem('frontierpilot_opportunities') || localStorage.getItem('tracked_opportunities');
     if (local) {
       const parsed = JSON.parse(local);
-      if (Array.isArray(parsed) && parsed.length >= 10 && parsed[0]?.title && parsed[0]?.organization) {
+      if (Array.isArray(parsed) && parsed.length >= 1 && parsed[0]?.title && parsed[0]?.organization) {
         frontierpilotOpps = parsed;
       } else {
         frontierpilotOpps = [...FRONTIERPILOT_DEFAULT_OPPORTUNITIES];
@@ -3069,7 +3441,7 @@ function renderKanbanBoard() {
   const filtered = frontierpilotOpps.filter(o => !query || (o.title || '').toLowerCase().includes(query) || (o.organization || '').toLowerCase().includes(query));
 
   const columns = [
-    { key: 'draft', title: 'Backlog / Scouting', match: ['draft', 'backlog', 'scouting'] },
+    { key: 'draft', title: 'Backlog / Scouting', match: ['draft', 'backlog', 'scouting', 'radar'] },
     { key: 'staged', title: 'Ready to Apply', match: ['ready', 'staged', 'prepared', 'approved', 'active'] },
     { key: 'applied', title: 'Applied / In Review', match: ['applied', 'submitted', 'review'] },
     { key: 'interviewing', title: 'Interviewing', match: ['interview', 'evaluation', 'progress'] },
@@ -4073,8 +4445,7 @@ async function loadCreatorStudio() {
   try {
     const res = await fetch('/api/drafts');
     if (res.ok) {
-      const data = await res.json();
-      creatorDrafts = Array.isArray(data) ? data : (data.drafts || []);
+      creatorDrafts = await res.json();
     }
   } catch (err) {
     console.warn('[CreatorStudio] Could not fetch drafts from server:', err);
@@ -4266,7 +4637,20 @@ function openDraftInComposer(draftId) {
   if (editingIdEl) editingIdEl.value = d.id;
   if (topicEl) topicEl.value = d.topic || '';
   if (contentEl) contentEl.value = d.content || '';
-  if (hookEl && d.hook_formula) hookEl.value = d.hook_formula;
+  if (hookEl) {
+    hookEl.querySelectorAll('option[data-legacy="true"]').forEach(opt => opt.remove());
+    if (d.hook_formula) {
+      const hasExact = Array.from(hookEl.options).some(opt => opt.value === d.hook_formula);
+      if (!hasExact) {
+        const legacyOpt = document.createElement('option');
+        legacyOpt.value = d.hook_formula;
+        legacyOpt.textContent = d.hook_formula;
+        legacyOpt.dataset.legacy = 'true';
+        hookEl.appendChild(legacyOpt);
+      }
+      hookEl.value = d.hook_formula;
+    }
+  }
 
   runLiveComplianceAudit();
 
@@ -4278,11 +4662,16 @@ function resetComposer() {
   const editingIdEl = document.getElementById('composerEditingDraftId');
   const topicEl = document.getElementById('composerTopic');
   const contentEl = document.getElementById('composerContent');
+  const hookEl = document.getElementById('composerHookFormula');
   const mediaSec = document.getElementById('composerMediaSection');
 
   if (editingIdEl) editingIdEl.value = '';
   if (topicEl) topicEl.value = '';
   if (contentEl) contentEl.value = '';
+  if (hookEl) {
+    hookEl.querySelectorAll('option[data-legacy="true"]').forEach(opt => opt.remove());
+    hookEl.selectedIndex = 0;
+  }
   if (mediaSec) mediaSec.classList.add('d-none');
 
   runLiveComplianceAudit();
@@ -4410,6 +4799,9 @@ async function saveDraftFromComposer() {
     }
     const data = await res.json();
     if (data.success) {
+      if (data.draft && data.draft.id) {
+        document.getElementById('composerEditingDraftId').value = data.draft.id;
+      }
       await loadCreatorStudio();
       alert('✅ Post draft saved successfully to queue!');
     } else {
@@ -4607,6 +4999,29 @@ function copyDraftText(draftId) {
   }).catch(() => {
     showNotification('Could not copy to clipboard.', 'error');
   });
+}
+
+async function autoScheduleNewPost() {
+  const btn = (typeof event !== 'undefined' && (event?.currentTarget || event?.target?.closest?.('button'))) || null;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch('/api/drafts/auto-schedule', { method: 'POST' });
+    const data = await res.json();
+    if (data.success && data.draft) {
+      document.getElementById('composerContent').value = data.draft.content || '';
+      document.getElementById('composerTopic').value = data.draft.topic || '';
+      document.getElementById('composerEditingDraftId').value = data.draft.id || '';
+      runLiveComplianceAudit();
+      await loadCreatorStudio();
+      alert('🤖 Autonomous post successfully generated & scheduled to queue!');
+    } else {
+      alert('Error auto-scheduling post: ' + (data.error || 'Unknown error'));
+    }
+  } catch (err) {
+    alert('Failed to connect to auto-schedule API: ' + err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function instantPublishFromComposer() {
@@ -4808,8 +5223,7 @@ async function performAutoUpdateCheck(silent = true) {
     // 1. Check for drafts / queue updates
     const draftsRes = await fetch('/api/drafts');
     if (draftsRes.ok) {
-      const rawDrafts = await draftsRes.json();
-      const freshDrafts = Array.isArray(rawDrafts) ? rawDrafts : (rawDrafts.drafts || []);
+      const freshDrafts = await draftsRes.json();
       const currentHash = computeSimpleHash(freshDrafts);
       
       if (currentHash !== lastDraftsHash && lastDraftsHash !== '') {
@@ -4818,7 +5232,7 @@ async function performAutoUpdateCheck(silent = true) {
         populateRepurposeDropdown();
         // Only re-render feed if user is not actively typing in composer
         const activeEl = document.activeElement;
-        const isEditing = activeEl && (activeEl.id === 'customPostText' || activeEl.id === 'composerTopicInput');
+        const isEditing = activeEl && (activeEl.id === 'composerContent' || activeEl.id === 'composerTopic');
         if (!isEditing) {
           renderCreatorDraftsList();
         }
@@ -4890,13 +5304,315 @@ function startAutoUpdateEngine() {
   });
 }
 
-function lockStudioSession() {
-  try { localStorage.removeItem('fp_api_token'); } catch (_) {}
-  window.location.reload();
+// ==========================================
+// VAIBHAV SISINTY GROWTH STUDIO & GPS SUITE
+// ==========================================
+
+function switchVaibhavSubtab(panelId, btnEl) {
+  document.querySelectorAll('.vaibhav-panel').forEach(p => p.classList.add('d-none'));
+  const target = document.getElementById(panelId);
+  if (target) target.classList.remove('d-none');
+
+  const pills = document.getElementById('vaibhavSubtabs');
+  if (pills) {
+    pills.querySelectorAll('.nav-link').forEach(btn => btn.classList.remove('active'));
+  }
+  if (btnEl) btnEl.classList.add('active');
+}
+
+function fillVaibhavGpsSample() {
+  const input = document.getElementById('vaibhavGpsInput');
+  if (input) {
+    input.value = `I am thrilled to announce that I have been working on evaluating AI models at Handshake. In today's fast-paced world, leveraging AI is fundamentally a game-changer. I utilized cutting-edge pipelines to streamline safety evaluations and facilitate better benchmarks for LLMs.`;
+  }
+}
+
+async function runVaibhavGpsAudit() {
+  const input = document.getElementById('vaibhavGpsInput');
+  const outBox = document.getElementById('vaibhavGpsOutput');
+  const btn = document.getElementById('btnRunGps');
+  const text = (input ? input.value : '').trim();
+
+  if (!text) {
+    showNotification('Please enter a draft or bullet point to audit.', 'warning');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Auditing...';
+  outBox.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary spinner-border-sm mb-2"></div><div class="text-muted small">Running GPS Framework: Gaslight Analysis, Metric Pushback, and VP Stress-Testing...</div></div>';
+
+  try {
+    const res = await fetch('/api/frontierpilot/vaibhav/gps', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: text })
+    });
+    const result = await res.json();
+    if (result.success && result.data) {
+      const d = result.data;
+      const score = d.gaslight_score || 0;
+      const scoreBadgeColor = score >= 80 ? 'bg-success' : (score >= 50 ? 'bg-warning text-dark' : 'bg-danger');
+
+      let pushbackHtml = '';
+      if (Array.isArray(d.pushback_questions)) {
+        pushbackHtml = d.pushback_questions.map(q => `<li>${escapeHtml(q)}</li>`).join('');
+      }
+
+      let stressHtml = '';
+      if (Array.isArray(d.stress_test_challenges)) {
+        stressHtml = d.stress_test_challenges.map(c => `<li>${escapeHtml(c)}</li>`).join('');
+      }
+
+      outBox.innerHTML = `
+        <div class="mb-3 d-flex justify-content-between align-items-center pb-2 border-bottom">
+          <strong class="text-dark">GPS Diagnostic Result</strong>
+          <span class="badge ${scoreBadgeColor} fs-6">Score: ${score}/100</span>
+        </div>
+        <div class="mb-2">
+          <strong class="d-block text-secondary small text-uppercase">1. Gaslight Check (Authenticity & Voice):</strong>
+          <div class="p-2 bg-white rounded border small mt-1">${escapeHtml(d.gaslight_analysis || 'Verified')}</div>
+        </div>
+        <div class="mb-2">
+          <strong class="d-block text-secondary small text-uppercase">2. Pushback (Missing Impact Metrics):</strong>
+          <ul class="mb-0 ps-3 mt-1 small">${pushbackHtml || '<li>Metrics thoroughly grounded.</li>'}</ul>
+        </div>
+        <div class="mb-3">
+          <strong class="d-block text-secondary small text-uppercase">3. Stress-Test (Skeptical VP of Engineering):</strong>
+          <ul class="mb-0 ps-3 mt-1 small">${stressHtml || '<li>Solid technical defensibility.</li>'}</ul>
+        </div>
+        <div class="p-3 bg-white border border-primary border-opacity-25 rounded">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong class="text-primary small text-uppercase"><i class="bi bi-patch-check-fill me-1"></i> Polished & Slop-Free Output:</strong>
+            <button class="btn btn-outline-primary btn-sm py-0" onclick="copyTextElement('gpsPolishedText')">📋 Copy</button>
+          </div>
+          <div id="gpsPolishedText" class="font-monospace small" style="white-space: pre-wrap; line-height: 1.6;">${escapeHtml(d.polished_content || text)}</div>
+        </div>
+      `;
+      showNotification('✅ GPS Audit Complete!', 'success');
+    } else {
+      outBox.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(result.error || 'Failed to complete GPS audit.')}</div>`;
+    }
+  } catch(err) {
+    outBox.innerHTML = `<div class="alert alert-danger small mb-0">Network error connecting to GPS service.</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-search me-1"></i> Run GPS Audit';
+  }
+}
+
+function fillVaibhavXyzSample() {
+  document.getElementById('vaibhavXyzRaw').value = 'Evaluated AI model outputs for safety and tested jailbreaks';
+  document.getElementById('vaibhavXyzMetric').value = 'identified 14 critical bypass vectors and reduced jailbreak susceptibility by 19%';
+  document.getElementById('vaibhavXyzAction').value = 'designing automated prompt injection test harnesses with Python and benchmarking against OWASP LLM Top 10';
+}
+
+async function runVaibhavXyzConvert() {
+  const raw = (document.getElementById('vaibhavXyzRaw').value || '').trim();
+  const metric = (document.getElementById('vaibhavXyzMetric').value || '').trim();
+  const action = (document.getElementById('vaibhavXyzAction').value || '').trim();
+  const outBox = document.getElementById('vaibhavXyzOutput');
+  const btn = document.getElementById('btnRunXyz');
+
+  if (!raw) {
+    showNotification('Please enter at least the raw bullet/task.', 'warning');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Converting...';
+
+  try {
+    const res = await fetch('/api/frontierpilot/vaibhav/xyz', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw_bullet: raw, impact_metric: metric, action_taken: action })
+    });
+    const result = await res.json();
+    if (result.success && Array.isArray(result.bullets)) {
+      let html = '<div class="d-flex justify-content-between align-items-center mb-2"><strong class="text-dark small text-uppercase">Google XYZ Formatted Bullets</strong><span class="badge bg-success">Accomplished [X] as measured by [Y], by doing [Z]</span></div>';
+      result.bullets.forEach((b, idx) => {
+        html += `
+          <div class="card p-2 mb-2 bg-white border">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="badge bg-light text-secondary border">Variation ${idx + 1}</span>
+              <button class="btn btn-outline-secondary btn-sm py-0" onclick="navigator.clipboard.writeText(this.dataset.bullet); showNotification('Copied bullet to clipboard!', 'info');" data-bullet="${escapeHtml(b)}">📋 Copy</button>
+            </div>
+            <div class="font-monospace small text-dark">${escapeHtml(b)}</div>
+          </div>
+        `;
+      });
+      outBox.innerHTML = html;
+      showNotification('✅ Google XYZ Bullets Generated!', 'success');
+    } else {
+      outBox.innerHTML = `<div class="alert alert-danger small mb-0">${escapeHtml(result.error || 'Conversion failed.')}</div>`;
+    }
+  } catch(err) {
+    outBox.innerHTML = `<div class="alert alert-danger small mb-0">Network error connecting to XYZ builder.</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-lightning-charge me-1"></i> Convert to Google XYZ';
+  }
+}
+
+function fillVaibhavPrdSample() {
+  document.getElementById('vaibhavPrdCompany').value = 'Scale AI';
+  document.getElementById('vaibhavPrdRole').value = 'AI Evaluation & Systems Engineer';
+  document.getElementById('vaibhavPrdProblem').value = 'Automating edge-case jailbreak detection and adversarial red-teaming across enterprise LLM deployments without human grading bottlenecks.';
+}
+
+async function runVaibhavPrdGenerate() {
+  const company = (document.getElementById('vaibhavPrdCompany').value || '').trim() || 'Target Lab';
+  const role = (document.getElementById('vaibhavPrdRole').value || '').trim() || 'AI Engineer';
+  const problem = (document.getElementById('vaibhavPrdProblem').value || '').trim();
+  const outPre = document.getElementById('vaibhavPrdOutputText');
+  const btn = document.getElementById('btnRunPrd');
+
+  if (!problem) {
+    showNotification('Please provide a core problem statement or bottleneck.', 'warning');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Architecting PRD...';
+  outPre.innerText = 'Synthesizing 90-Day Tactical Execution Plan and Architecture Breakdown for ' + company + '...';
+
+  try {
+    const res = await fetch('/api/frontierpilot/vaibhav/prd', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ company_name: company, target_role: role, key_problem: problem })
+    });
+    const result = await res.json();
+    if (result.success && result.prd_markdown) {
+      outPre.innerText = result.prd_markdown;
+      showNotification('✅ 90-Day Tactical PRD Ready!', 'success');
+    } else {
+      outPre.innerText = result.error || 'Failed to generate PRD.';
+    }
+  } catch(err) {
+    outPre.innerText = 'Network error connecting to PRD service.';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-file-earmark-check me-1"></i> Generate 90-Day PRD';
+  }
+}
+
+function fillVaibhavDmSample() {
+  document.getElementById('vaibhavDmName').value = 'Alex';
+  document.getElementById('vaibhavDmCompany').value = 'Scale AI';
+  document.getElementById('vaibhavDmWin').value = 'your recent paper on automated red-teaming benchmarks';
+  document.getElementById('vaibhavDmSkill').value = 'evaluating LLM reasoning and jailbreak defense at Handshake';
+  document.getElementById('vaibhavDmAsset').value = 'a 1-page architecture breakdown on high-throughput adversarial test harnesses';
+}
+
+async function runVaibhavDmGenerate() {
+  const name = (document.getElementById('vaibhavDmName').value || '').trim() || 'Hiring Manager';
+  const company = (document.getElementById('vaibhavDmCompany').value || '').trim() || 'Company';
+  const win = (document.getElementById('vaibhavDmWin').value || '').trim();
+  const skill = (document.getElementById('vaibhavDmSkill').value || '').trim();
+  const asset = (document.getElementById('vaibhavDmAsset').value || '').trim();
+  const outBox = document.getElementById('vaibhavDmOutputText');
+  const metaBox = document.getElementById('vaibhavDmMeta');
+  const btn = document.getElementById('btnRunDm');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Crafting DM...';
+
+  try {
+    const res = await fetch('/api/frontierpilot/vaibhav/dm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target_name: name, company_name: company, recent_win_or_hook: win, relevant_skill: skill, value_asset: asset })
+    });
+    const result = await res.json();
+    if (result.success && result.dm_text) {
+      outBox.innerText = result.dm_text;
+      const chars = result.dm_text.length;
+      metaBox.innerHTML = `Length: <strong>${chars}</strong> characters • Formula: <em>Sentence 1 (Specific Hook) + Sentence 2 (Relevant Proof) + Sentence 3 (Friction-Free Asset Offer)</em>`;
+      showNotification('✅ 3-Sentence Recruiter DM Generated!', 'success');
+    } else {
+      outBox.innerText = result.error || 'Failed to craft DM.';
+    }
+  } catch(err) {
+    outBox.innerText = 'Network error generating DM.';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-send me-1"></i> Generate 3-Sentence DM';
+  }
+}
+
+function fillVaibhavVideoSample() {
+  document.getElementById('vaibhavVideoTopic').value = 'Why 90% of AI Resumes Get Rejected Instantly';
+  document.getElementById('vaibhavVideoContrarian').value = 'Sending resumes in 2026 is dead; the only people getting hired send 90-day proof-of-work PRDs diagnosing actual company bottlenecks.';
+  document.getElementById('vaibhavVideoProof').value = 'Closed Handshake AI evaluation contract and top tier offers in my 1st year of college.';
+  document.getElementById('vaibhavVideoCta').value = 'Comment "PRD" below and I will send you the exact Notion template and architecture breakdown.';
+}
+
+async function runVaibhavShortGenerate() {
+  const topic = (document.getElementById('vaibhavVideoTopic').value || '').trim();
+  const contrarian = (document.getElementById('vaibhavVideoContrarian').value || '').trim();
+  const proof = (document.getElementById('vaibhavVideoProof').value || '').trim();
+  const cta = (document.getElementById('vaibhavVideoCta').value || '').trim();
+  const outBox = document.getElementById('vaibhavVideoOutputText');
+  const btn = document.getElementById('btnRunVideo');
+
+  if (!topic) {
+    showNotification('Please enter a video topic.', 'warning');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Generating 60s Script...';
+
+  try {
+    const res = await fetch('/api/frontierpilot/vaibhav/video_short', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic: topic, contrarian_insight: contrarian, proof_point: proof, cta_resource: cta })
+    });
+    const result = await res.json();
+    if (result.success && result.script_data) {
+      const s = result.script_data;
+      outBox.innerHTML = `
+        <div class="mb-2 p-2 bg-white rounded border">
+          <strong class="text-danger small text-uppercase">🎣 Hook (0-3s):</strong>
+          <div class="small fw-semibold mt-1">${escapeHtml(s.hook || '')}</div>
+        </div>
+        <div class="mb-2 p-2 bg-white rounded border">
+          <strong class="text-warning text-dark small text-uppercase">⚡ Agony & Problem (3-15s):</strong>
+          <div class="small mt-1">${escapeHtml(s.agony || '')}</div>
+        </div>
+        <div class="mb-2 p-2 bg-white rounded border">
+          <strong class="text-primary small text-uppercase">💡 Contrarian Solution (15-40s):</strong>
+          <div class="small mt-1">${escapeHtml(s.solution || '')}</div>
+        </div>
+        <div class="mb-2 p-2 bg-white rounded border">
+          <strong class="text-success small text-uppercase">🏆 Proof Point (40-52s):</strong>
+          <div class="small mt-1">${escapeHtml(s.proof || '')}</div>
+        </div>
+        <div class="mb-2 p-2 bg-white rounded border">
+          <strong class="text-info text-dark small text-uppercase">📣 Call to Action (52-60s):</strong>
+          <div class="small fw-semibold mt-1">${escapeHtml(s.cta || '')}</div>
+        </div>
+        <div class="p-2 bg-dark text-white rounded small mt-3">
+          <strong class="text-warning small text-uppercase d-block mb-1">🎨 Visual / AI Video Generation Prompt (Midjourney / Sora / Kling):</strong>
+          <div class="font-monospace text-light" style="font-size: 11px;">${escapeHtml(s.visual_prompt || '')}</div>
+        </div>
+      `;
+      showNotification('✅ 60s Viral Video Script Generated!', 'success');
+    } else {
+      outBox.innerText = result.error || 'Failed to generate script.';
+    }
+  } catch(err) {
+    outBox.innerText = 'Network error generating video script.';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-camera-video me-1"></i> Generate 60s Script';
+  }
 }
 
 startAutoUpdateEngine();
 </script>
-<script type="module" src="./assets/js/firebase-auth.js"></script>
 </body>
 </html>

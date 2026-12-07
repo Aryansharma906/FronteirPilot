@@ -1593,6 +1593,50 @@ def learning_feedback_endpoint():
     return jsonify({"success": True, "result": res, "summary": engine.get_insights_report().get("summary")})
 
 
+@app.route("/api/drafts/auto-schedule", methods=["POST", "GET"])
+def auto_schedule_draft_endpoint():
+    """Autonomous scheduler endpoint: generates and schedules new thought leadership posts on its own."""
+    try:
+        from lib.slack_approver import get_default_schedule_slot
+        topics = [
+            "Why deterministic state machines beat prompt-only guardrails in production AI",
+            "Designing zero-leak CI/CD gates and atomic persistence for solo-founder systems",
+            "Latency vs safety trade-offs in multi-model LLM inference cascades",
+            "How 1-tap human-in-the-loop Slack workflows replace manual content ops",
+            "Unit economics of running autonomous career & publishing agents on serverless edge",
+        ]
+        import random
+        topic = random.choice(topics)
+        slot = get_default_schedule_slot()
+
+        gemini_res = generate_post_with_gemini(
+            topic,
+            style="Aryan Systems Depth + Vaibhav Sisinty Growth Storytelling",
+            length_preset="long",
+            hook_preference="Proven Hook",
+        )
+        content = gemini_res.get("content") if gemini_res else f"Autonomous engineering insight on {topic}. Building robust systems with zero fragility."
+        hook = gemini_res.get("hook_formula", "Proven Hook") if gemini_res else "Proven Hook"
+        angle = "Autonomous Edge Scheduled Generation"
+
+        draft = create_draft(
+            content=content,
+            topic=topic,
+            hook_formula=hook,
+            angle=angle,
+            status="pending_approval",
+            scheduled_time=slot,
+        )
+        try:
+            send_draft_to_slack(draft)
+        except Exception:
+            pass
+
+        return jsonify({"success": True, "draft": draft, "message": "Autonomous post successfully generated and scheduled!"})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser()

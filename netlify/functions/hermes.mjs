@@ -20,7 +20,7 @@ import {
 const SKILLS_CATALOG = [
   {
     name: "linkedin-post-writer",
-    description: "Drafts viral, high-converting founder LinkedIn posts using verified 2026 hook formulas.",
+    description: "Drafts viral, high-converting founder LinkedIn posts using verified 2026 hook formulas (F1-F20) and founder angles.",
     category: "content_creation",
     parameters: {
       topic: { type: "string", description: "Core topic or insight" },
@@ -29,7 +29,7 @@ const SKILLS_CATALOG = [
   },
   {
     name: "linkedin-comment-drafter",
-    description: "Generates high-leverage thoughtful comments that get pinned and earn author profile visits.",
+    description: "Generates high-leverage thoughtful comments or reshares with commentary from a target post URL.",
     category: "engagement",
     parameters: {
       post_text: { type: "string", description: "Target LinkedIn post text to comment on" },
@@ -38,18 +38,89 @@ const SKILLS_CATALOG = [
   },
   {
     name: "linkedin-reply-handler",
-    description: "Manages comments and threads, formulating insightful author replies to build authority.",
+    description: "Handles LinkedIn 2-level thread flattening for single comment replies or whole-thread comment sweeps.",
     category: "engagement",
     parameters: {
-      comment_text: { type: "string", description: "Incoming comment to respond to" },
+      comment_text: { type: "string", description: "Incoming comment or thread context to respond to" },
     },
   },
   {
     name: "linkedin-humanizer",
-    description: "Audits and humanizes AI drafts, eliminating corporate jargon, robotic cadence, and banned vocabulary.",
+    description: "Density-scored AI-tell rewriter plus --mode audit pre-publish review, --mode profile, emoji detector, detector tester, and rule explainer.",
     category: "quality_assurance",
     parameters: {
-      draft_text: { type: "string", description: "Raw text to humanize" },
+      draft_text: { type: "string", description: "Raw text to humanize or audit" },
+      mode: { type: "string", description: "forensic | strict | aesthetic | all | audit | profile" },
+    },
+  },
+  {
+    name: "linkedin-hook-extractor",
+    description: "Reverse-engineers which of the 20 canonical 2026 hook formulas a viral post uses and outputs a blank template.",
+    category: "research",
+    parameters: {
+      post_url: { type: "string", description: "LinkedIn post URL or post text" },
+    },
+  },
+  {
+    name: "linkedin-content-planner",
+    description: "Generates a 7-day LinkedIn content plan with pillars, hook formulas, posting times, and daily comment targets.",
+    category: "strategy",
+    parameters: {
+      theme: { type: "string", description: "Weekly theme or campaign focus" },
+      audience: { type: "string", description: "Target audience description" },
+    },
+  },
+  {
+    name: "linkedin-thread-monitor",
+    description: "Tracks which of your LinkedIn comments earned author replies in the 6-24h warm-reply window.",
+    category: "monitoring",
+    parameters: {
+      handle: { type: "string", description: "LinkedIn profile handle" },
+      window_hours: { type: "number", description: "Lookback window in hours (default 72)" },
+    },
+  },
+  {
+    name: "linkedin-engager-analytics",
+    description: "Pulls post likers and commenters and segments them by ICP fit (peer, aspirational, prospect, other) with outbound lists.",
+    category: "analytics",
+    parameters: {
+      post_url: { type: "string", description: "LinkedIn post URL to analyze" },
+      icp: { type: "string", description: "Optional ICP target titles/industries" },
+    },
+  },
+  {
+    name: "linkedin-profile-optimizer",
+    description: "Audits and rewrites all 9 LinkedIn profile components (headline, About, Featured, Experience, Skills) for 2026 conversion.",
+    category: "branding",
+    parameters: {
+      goal: { type: "string", description: "clients | job_seeking | authority" },
+    },
+  },
+  {
+    name: "linkedin-employee-advocacy",
+    description: "Builds a 14-day team advocacy launch playbook, cadence matrix, brand-safety SLA, and ROI model.",
+    category: "growth",
+    parameters: {
+      team_size: { type: "number", description: "Number of active team advocates" },
+      goal: { type: "string", description: "reach | pipeline | recruiting | thought_leadership" },
+    },
+  },
+  {
+    name: "linkedin-repurposer",
+    description: "Rebuilds tweets, threads, YouTube scripts, blogs, or milestones into native 900-1300 char LinkedIn posts.",
+    category: "content_creation",
+    parameters: {
+      source_text: { type: "string", description: "Original source content to repurpose" },
+      goal: { type: "string", description: "comments | reposts | likes | saves" },
+    },
+  },
+  {
+    name: "linkedin-interviewer",
+    description: "Interviews the user to populate references/story-bank.md with real numbers, scars, and turning points or build a post spine.",
+    category: "story_bank",
+    parameters: {
+      mode: { type: "string", description: "bank | post" },
+      topic: { type: "string", description: "Optional single-post topic for --mode post" },
     },
   },
   {
@@ -116,7 +187,7 @@ export default async (req) => {
         {
           agent_gateway: "Hermes Agent Autonomous Bridge",
           status: "online",
-          version: "1.1.29",
+          version: "1.1.30",
           runtime: "Netlify 24/7 Always-On Edge",
           authenticated: checkAuth(req),
           capabilities: [

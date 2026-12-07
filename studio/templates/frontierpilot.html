@@ -422,13 +422,6 @@
       border-color: rgba(99, 102, 241, 0.45) !important;
       box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.65), 0 0 20px -2px rgba(99, 102, 241, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
     }
-      box-shadow: 0 1px 4px rgba(0,0,0,0.03);
-      transition: all 0.15s ease;
-    }
-    .opp-item-card:hover {
-      border-color: var(--border-strong);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-    }
     /* Kanban Board */
     .kanban-board {
       display: grid;
@@ -2349,13 +2342,32 @@ Specializing in evaluating large language model outputs for reasoning accuracy, 
                 <div class="col-6">
                   <label class="form-label small fw-bold text-dark mb-1">2026 Hook Formula</label>
                   <select id="composerHookFormula" aria-label="Select hook formula" class="form-select form-select-sm" style="border-radius: 8px;">
-                    <option value="Formula #1: Contrarian Take">#1 Contrarian Take</option>
-                    <option value="Formula #2: Framework Reveal">#2 Framework Reveal</option>
-                    <option value="Formula #3: Curiosity Gap">#3 Curiosity Gap</option>
-                    <option value="Formula #4: Personal Vulnerability to Lesson">#4 Personal Vulnerability</option>
-                    <option value="Formula #5: Data Shock">#5 Data Shock</option>
-                    <option value="Formula #6: Before vs After Paradigm">#6 Before vs After</option>
-                    <option value="Formula #7: Tactical Playbook Breakdown">#7 Tactical Playbook</option>
+                    <optgroup label="Thought Leadership (F01–F10)">
+                      <option value="F01 Platform Risk Anaphora">F01 Platform Risk Anaphora</option>
+                      <option value="F02 R.I.P. Category Obituary">F02 R.I.P. Category Obituary</option>
+                      <option value="F03 Year-over-Year Pivot">F03 Year-over-Year Pivot</option>
+                      <option value="F04 Time-Anchor Confession">F04 Time-Anchor Confession</option>
+                      <option value="F05 Self-Proving Meta">F05 Self-Proving Meta</option>
+                      <option value="F06 Comment-Gate Lead Magnet">F06 Comment-Gate Lead Magnet</option>
+                      <option value="F07 Odd-Precision Money Ledger">F07 Odd-Precision Money Ledger</option>
+                      <option value="F08 Paid-vs-Free Reversal">F08 Paid-vs-Free Reversal</option>
+                      <option value="F09 Curiosity-Gap Teaser">F09 Curiosity-Gap Teaser</option>
+                      <option value="F10 Contrarian + Historical Receipts">F10 Contrarian + Historical Receipts</option>
+                    </optgroup>
+                    <optgroup label="2026 Corpus (F11–F16)">
+                      <option value="F11 Emotional Cold-Open">F11 Emotional Cold-Open</option>
+                      <option value="F12 Permission Slip">F12 Permission Slip</option>
+                      <option value="F13 Bait-and-Switch Reversal">F13 Bait-and-Switch Reversal</option>
+                      <option value="F14 Named Gratitude / Tribute">F14 Named Gratitude / Tribute</option>
+                      <option value="F15 Explain-to-Kids Simplification">F15 Explain-to-Kids Simplification</option>
+                      <option value="F16 Status-Strip Humility">F16 Status-Strip Humility</option>
+                    </optgroup>
+                    <optgroup label="Founders Edition (F17–F20)">
+                      <option value="F17 Controlled A/B Anecdote">F17 Controlled A/B Anecdote</option>
+                      <option value="F18 False-Binary Dissolve">F18 False-Binary Dissolve</option>
+                      <option value="F19 Anecdote-Meets-Evidence Bridge">F19 Anecdote-Meets-Evidence Bridge</option>
+                      <option value="F20 Diverging-Curves Close">F20 Diverging-Curves Close</option>
+                    </optgroup>
                   </select>
                 </div>
                 <div class="col-6">
@@ -2416,9 +2428,14 @@ Specializing in evaluating large language model outputs for reasoning accuracy, 
                     <i class="bi bi-slack me-1"></i> Send to Slack
                   </button>
                 </div>
-                <button class="btn btn-primary btn-sm fw-bold shadow-sm" onclick="instantPublishFromComposer()">
-                  <i class="bi bi-linkedin me-1"></i> Instant Publish to LinkedIn
-                </button>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-outline-success btn-sm fw-bold flex-fill" onclick="autoScheduleNewPost()">
+                    <i class="bi bi-calendar-plus me-1"></i> Auto-Schedule Post
+                  </button>
+                  <button class="btn btn-primary btn-sm fw-bold flex-fill" onclick="instantPublishFromComposer()">
+                    <i class="bi bi-linkedin me-1"></i> Instant Publish
+                  </button>
+                </div>
               </div>
 
             </div>
@@ -3221,10 +3238,11 @@ function initFrontierPilotData() {
     const local = localStorage.getItem('frontierpilot_opportunities') || localStorage.getItem('tracked_opportunities');
     if (local) {
       const parsed = JSON.parse(local);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed) && parsed.length >= 1 && parsed[0]?.title && parsed[0]?.organization) {
         frontierpilotOpps = parsed;
       } else {
         frontierpilotOpps = [...FRONTIERPILOT_DEFAULT_OPPORTUNITIES];
+        persistFrontierPilotData();
       }
     } else {
       frontierpilotOpps = [...FRONTIERPILOT_DEFAULT_OPPORTUNITIES];
@@ -3239,8 +3257,15 @@ function initFrontierPilotData() {
   fetch('/api/opportunities')
     .then(r => r.json())
     .then(data => {
-      if (data && data.success && Array.isArray(data.opportunities) && data.opportunities.length > 0) {
-        frontierpilotOpps = data.opportunities;
+      const opps = Array.isArray(data) ? data : (data && data.opportunities);
+      if (Array.isArray(opps) && opps.length > 0) {
+        frontierpilotOpps = opps.map(o => ({
+          ...o,
+          title: o.title || o.role || 'Opportunity',
+          organization: o.organization || o.company || 'Organization',
+          match_score: parseInt(o.match_score || o.matchScore) || 90,
+          match_reason: o.match_reason || (Array.isArray(o.matchReasons) ? o.matchReasons.join('; ') : '')
+        }));
         persistFrontierPilotData();
         renderAllViews();
       }
@@ -3273,10 +3298,30 @@ function renderAllViews() {
 }
 
 function updateFunnelStats() {
-  if (!Array.isArray(frontierpilotOpps)) frontierpilotOpps = [...FRONTIERPILOT_DEFAULT_OPPORTUNITIES];
-  const staged = frontierpilotOpps.filter(o => (o.status || '').includes('Ready') || (o.status || '').includes('Staged')).length;
-  const applied = frontierpilotOpps.filter(o => (o.status || '').includes('Applied')).length;
-  const interviewing = frontierpilotOpps.filter(o => (o.status || '').includes('Interviewing')).length;
+  if (!Array.isArray(frontierpilotOpps) || frontierpilotOpps.length === 0) {
+    frontierpilotOpps = [...FRONTIERPILOT_DEFAULT_OPPORTUNITIES];
+  }
+
+  frontierpilotOpps.forEach(o => {
+    if (!o.title && o.role) o.title = o.role;
+    if (!o.organization && o.company) o.organization = o.company;
+    if (!o.match_score && o.matchScore) o.match_score = o.matchScore;
+  });
+
+  const staged = frontierpilotOpps.filter(o => {
+    const s = (o.status || '').toLowerCase();
+    return s.includes('ready') || s.includes('staged') || s.includes('approved') || s.includes('active');
+  }).length;
+
+  const applied = frontierpilotOpps.filter(o => {
+    const s = (o.status || '').toLowerCase();
+    return s.includes('applied') || s.includes('submitted') || s.includes('review');
+  }).length;
+
+  const interviewing = frontierpilotOpps.filter(o => {
+    const s = (o.status || '').toLowerCase();
+    return s.includes('interview') || s.includes('in process') || s.includes('progress');
+  }).length;
   
   const scores = frontierpilotOpps.map(o => parseInt(o.match_score) || 90);
   const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 92;
@@ -3395,16 +3440,16 @@ function renderKanbanBoard() {
   const filtered = frontierpilotOpps.filter(o => !query || (o.title || '').toLowerCase().includes(query) || (o.organization || '').toLowerCase().includes(query));
 
   const columns = [
-    { key: 'draft', title: 'Backlog / Scouting', match: ['Draft', 'Backlog', 'Scouting'] },
-    { key: 'staged', title: 'Ready to Apply', match: ['Ready', 'Staged', 'Prepared'] },
-    { key: 'applied', title: 'Applied / In Review', match: ['Applied', 'Submitted'] },
-    { key: 'interviewing', title: 'Interviewing', match: ['Interviewing', 'Interview', 'Evaluation'] },
-    { key: 'offered', title: 'Offered / Accepted', match: ['Offered', 'Accepted', 'Delegate'] }
+    { key: 'draft', title: 'Backlog / Scouting', match: ['draft', 'backlog', 'scouting', 'radar'] },
+    { key: 'staged', title: 'Ready to Apply', match: ['ready', 'staged', 'prepared', 'approved', 'active'] },
+    { key: 'applied', title: 'Applied / In Review', match: ['applied', 'submitted', 'review'] },
+    { key: 'interviewing', title: 'Interviewing', match: ['interview', 'evaluation', 'progress'] },
+    { key: 'offered', title: 'Offered / Accepted', match: ['offered', 'accepted', 'delegate'] }
   ];
 
   container.innerHTML = columns.map(col => {
     const cards = filtered.filter(o => {
-      const st = o.status || 'Draft / Backlog';
+      const st = (o.status || 'Draft / Backlog').toLowerCase();
       return col.match.some(m => st.includes(m));
     });
 
@@ -4591,7 +4636,20 @@ function openDraftInComposer(draftId) {
   if (editingIdEl) editingIdEl.value = d.id;
   if (topicEl) topicEl.value = d.topic || '';
   if (contentEl) contentEl.value = d.content || '';
-  if (hookEl && d.hook_formula) hookEl.value = d.hook_formula;
+  if (hookEl) {
+    hookEl.querySelectorAll('option[data-legacy="true"]').forEach(opt => opt.remove());
+    if (d.hook_formula) {
+      const hasExact = Array.from(hookEl.options).some(opt => opt.value === d.hook_formula);
+      if (!hasExact) {
+        const legacyOpt = document.createElement('option');
+        legacyOpt.value = d.hook_formula;
+        legacyOpt.textContent = d.hook_formula;
+        legacyOpt.dataset.legacy = 'true';
+        hookEl.appendChild(legacyOpt);
+      }
+      hookEl.value = d.hook_formula;
+    }
+  }
 
   runLiveComplianceAudit();
 
@@ -4603,11 +4661,16 @@ function resetComposer() {
   const editingIdEl = document.getElementById('composerEditingDraftId');
   const topicEl = document.getElementById('composerTopic');
   const contentEl = document.getElementById('composerContent');
+  const hookEl = document.getElementById('composerHookFormula');
   const mediaSec = document.getElementById('composerMediaSection');
 
   if (editingIdEl) editingIdEl.value = '';
   if (topicEl) topicEl.value = '';
   if (contentEl) contentEl.value = '';
+  if (hookEl) {
+    hookEl.querySelectorAll('option[data-legacy="true"]').forEach(opt => opt.remove());
+    hookEl.selectedIndex = 0;
+  }
   if (mediaSec) mediaSec.classList.add('d-none');
 
   runLiveComplianceAudit();
@@ -4735,6 +4798,9 @@ async function saveDraftFromComposer() {
     }
     const data = await res.json();
     if (data.success) {
+      if (data.draft && data.draft.id) {
+        document.getElementById('composerEditingDraftId').value = data.draft.id;
+      }
       await loadCreatorStudio();
       alert('✅ Post draft saved successfully to queue!');
     } else {
@@ -4932,6 +4998,29 @@ function copyDraftText(draftId) {
   }).catch(() => {
     showNotification('Could not copy to clipboard.', 'error');
   });
+}
+
+async function autoScheduleNewPost() {
+  const btn = (typeof event !== 'undefined' && (event?.currentTarget || event?.target?.closest?.('button'))) || null;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch('/api/drafts/auto-schedule', { method: 'POST' });
+    const data = await res.json();
+    if (data.success && data.draft) {
+      document.getElementById('composerContent').value = data.draft.content || '';
+      document.getElementById('composerTopic').value = data.draft.topic || '';
+      document.getElementById('composerEditingDraftId').value = data.draft.id || '';
+      runLiveComplianceAudit();
+      await loadCreatorStudio();
+      alert('🤖 Autonomous post successfully generated & scheduled to queue!');
+    } else {
+      alert('Error auto-scheduling post: ' + (data.error || 'Unknown error'));
+    }
+  } catch (err) {
+    alert('Failed to connect to auto-schedule API: ' + err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function instantPublishFromComposer() {
@@ -5142,7 +5231,7 @@ async function performAutoUpdateCheck(silent = true) {
         populateRepurposeDropdown();
         // Only re-render feed if user is not actively typing in composer
         const activeEl = document.activeElement;
-        const isEditing = activeEl && (activeEl.id === 'customPostText' || activeEl.id === 'composerTopicInput');
+        const isEditing = activeEl && (activeEl.id === 'composerContent' || activeEl.id === 'composerTopic');
         if (!isEditing) {
           renderCreatorDraftsList();
         }

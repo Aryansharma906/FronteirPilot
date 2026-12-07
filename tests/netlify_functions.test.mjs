@@ -230,3 +230,63 @@ test("hermes fails closed when keys unset and dispatches draft into Blobs when a
   const slackJson = await goodSlack.json();
   assert.equal(slackJson.replace_original, true);
 });
+
+test("auto-schedule draft and Vaibhav Growth Studio endpoints work end-to-end", async () => {
+  setupEnv();
+
+  const autoRes = await draftsHandler(
+    authReq("https://example.test/api/drafts/auto-schedule", { method: "POST" })
+  );
+  assert.equal(autoRes.status, 200);
+  const autoData = await autoRes.json();
+  assert.equal(autoData.success, true);
+  assert.ok(autoData.draft?.id);
+  assert.equal(autoData.draft?.status, "pending_approval");
+
+  const gpsRes = await frontierHandler(
+    authReq("https://example.test/api/frontierpilot/vaibhav/gps", {
+      method: "POST",
+      body: { content: "We leverage robust LLM testing pipelines." },
+    })
+  );
+  assert.equal(gpsRes.status, 200);
+  const gps = await gpsRes.json();
+  assert.equal(gps.success, true);
+  assert.ok(!gps.data.polished_content.toLowerCase().includes("leverage"));
+
+  const xyzRes = await frontierHandler(
+    authReq("https://example.test/api/frontierpilot/vaibhav/xyz", {
+      method: "POST",
+      body: { raw_bullet: "Tested LLM jailbreaks", impact_metric: "19% drop", action_taken: "automated CI checks" },
+    })
+  );
+  assert.equal(xyzRes.status, 200);
+  assert.equal((await xyzRes.json()).bullets.length, 3);
+
+  const prdRes = await frontierHandler(
+    authReq("https://example.test/api/frontierpilot/vaibhav/prd", {
+      method: "POST",
+      body: { company_name: "Scale AI", target_role: "AI Engineer", key_problem: "Eval latency" },
+    })
+  );
+  assert.equal(prdRes.status, 200);
+  assert.ok((await prdRes.json()).prd_markdown.includes("Scale AI"));
+
+  const dmRes = await frontierHandler(
+    authReq("https://example.test/api/frontierpilot/vaibhav/dm", {
+      method: "POST",
+      body: { target_name: "Alex", company_name: "Scale AI", recent_win_or_hook: "eval benchmarks" },
+    })
+  );
+  assert.equal(dmRes.status, 200);
+  assert.ok((await dmRes.json()).dm_text.includes("Alex"));
+
+  const vidRes = await frontierHandler(
+    authReq("https://example.test/api/frontierpilot/vaibhav/video_short", {
+      method: "POST",
+      body: { topic: "Proof of Work in 2026" },
+    })
+  );
+  assert.equal(vidRes.status, 200);
+  assert.ok((await vidRes.json()).script_data.hook);
+});

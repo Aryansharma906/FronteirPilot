@@ -86,11 +86,6 @@
       return origFetch(input, init);
     }
 
-    let token = getToken();
-    if (!token) {
-      token = await showPinModal(lastError);
-    }
-
     const buildOpts = (tok) => {
       const opts = Object.assign({}, init || {});
       const headers = new Headers(
@@ -101,14 +96,20 @@
       return opts;
     };
 
-    let res = await origFetch(input, buildOpts(token));
+    const initialToken = getToken();
+    let res = await origFetch(input, buildOpts(initialToken));
     if (res.status === 401) {
-      setToken("");
-      lastError = "Incorrect PIN. Please try again.";
-      const newToken = await showPinModal(lastError);
-      lastError = "";
-      if (newToken) {
-        res = await origFetch(input, buildOpts(newToken));
+      const currentStored = getToken();
+      if (currentStored && currentStored !== initialToken) {
+        res = await origFetch(input, buildOpts(currentStored));
+      } else {
+        setToken("");
+        lastError = initialToken ? "Incorrect PIN. Please try again." : "";
+        const newToken = await showPinModal(lastError);
+        lastError = "";
+        if (newToken) {
+          res = await origFetch(input, buildOpts(newToken));
+        }
       }
     } else if (res.ok) {
       lastError = "";

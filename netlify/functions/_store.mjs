@@ -1,30 +1,45 @@
 /**
- * Persistent drafts & opportunities storage backed by Netlify Blobs with static seed fallback.
+ * Persistent draft, opportunity, and self-learning storage backed by Netlify Blobs
+ * with static seed fallback, tmp cache fallback on Blobs error, and injectable test store support.
  */
+import fs from "node:fs";
 import { getStore } from "@netlify/blobs";
 import { DRAFTS } from "./drafts_data.mjs";
 import { OPPORTUNITIES } from "./opportunities_data.mjs";
 
 const STORE_NAME = "frontierpilot";
 const DRAFTS_KEY = "drafts_queue_v1";
-const OPPS_KEY = "opportunities_v1";
-const LEARNING_KEY = "learning_state_v1";
-const LEARNINGS_KEY = "draft_learnings_v1";
+const OPPS_KEY = "opportunities_tracker_v1";
+const LEARNING_KEY = "self_learning_state_v1";
+const TMP_DRAFTS_FILE = "/tmp/frontierpilot_drafts_cache.json";
 
-let mockStore = null;
-let memoryLearningState = null;
+let customStore = null;
+const memoryFallback = new Map();
 
 export function __setMockStore(store) {
-  mockStore = store;
+  customStore = store;
 }
 
 function getBlobStore() {
-  return mockStore || getStore(STORE_NAME);
+  if (customStore) return customStore;
+  try {
+    return getStore(STORE_NAME);
+  } catch (err) {
+    return {
+      async get(key) {
+        return memoryFallback.has(key) ? memoryFallback.get(key) : null;
+      },
+      async setJSON(key, value) {
+        memoryFallback.set(key, JSON.parse(JSON.stringify(value)));
+      },
+    };
+  }
 }
 
-/**
- * Load all drafts from Netlify Blobs, seeding from drafts_data.mjs on first run.
- */
+// =========================================================================
+// Drafts Persistence
+// =========================================================================
+
 export async function getDrafts() {
   try {
     const store = getBlobStore();
@@ -36,7 +51,13 @@ export async function getDrafts() {
     await store.setJSON(DRAFTS_KEY, seeded);
     return seeded;
   } catch (err) {
-    console.warn("Netlify Blobs unavailable, using in-memory seed:", err?.message || err);
+    console.warn("Netlify Blobs unavailable for drafts, using fallback:", err?.message || err);
+    try {
+      if (fs.existsSync(TMP_DRAFTS_FILE)) {
+        const cached = JSON.parse(fs.readFileSync(TMP_DRAFTS_FILE, "utf8"));
+        if (Array.isArray(cached) && cached.length > 0) return cached;
+      }
+    } catch (_) {}
     return [...DRAFTS];
   }
 }
@@ -45,9 +66,16 @@ export async function saveDrafts(drafts) {
   try {
     const store = getBlobStore();
     await store.setJSON(DRAFTS_KEY, drafts);
+    try {
+      fs.writeFileSync(TMP_DRAFTS_FILE, JSON.stringify(drafts, null, 2), "utf8");
+    } catch (_) {}
     return true;
   } catch (err) {
     console.error("Failed to save drafts to Netlify Blobs:", err?.message || err);
+    try {
+      fs.writeFileSync(TMP_DRAFTS_FILE, JSON.stringify(drafts, null, 2), "utf8");
+      return true;
+    } catch (_) {}
     return false;
   }
 }
@@ -59,7 +87,12 @@ export async function getDraftById(draftId) {
 
 export async function prependDraft(draft) {
   const drafts = await getDrafts();
-  drafts.unshift(draft);
+  const existingIdx = drafts.findIndex((d) => d.id === draft.id);
+  if (existingIdx !== -1) {
+    drafts[existingIdx] = { ...drafts[existingIdx], ...draft };
+  } else {
+    drafts.unshift(draft);
+  }
   await saveDrafts(drafts);
   return draft;
 }
@@ -69,13 +102,16 @@ export async function updateDraft(draftId, patch) {
   const idx = drafts.findIndex((d) => d.id === draftId);
   if (idx === -1) return null;
 
+  const prev = drafts[idx];
   const updated = {
-    ...drafts[idx],
+    ...prev,
     ...patch,
+    version: (prev.version || 1) + 1,
     updated_at: new Date().toISOString(),
   };
-  if (patch.content && patch.content !== drafts[idx].content) {
-    updated.version = (Number(drafts[idx].version) || 1) + 1;
+  if (typeof patch.content === "string") {
+    updated.char_count = patch.content.length;
+    updated.characterCount = patch.content.length;
   }
   drafts[idx] = updated;
   await saveDrafts(drafts);
@@ -90,9 +126,10 @@ export async function deleteDraft(draftId) {
   return true;
 }
 
-/**
- * Load all opportunities from Netlify Blobs, seeding from opportunities_data.mjs on first run.
- */
+// =========================================================================
+// Opportunities Persistence
+// =========================================================================
+
 export async function getOpportunities() {
   try {
     const store = getBlobStore();
@@ -100,12 +137,12 @@ export async function getOpportunities() {
     if (Array.isArray(existing) && existing.length > 0) {
       return existing;
     }
-    const seeded = [...OPPORTUNITIES];
+    const seeded = OPPORTUNITIES.map((o) => ({ ...o }));
     await store.setJSON(OPPS_KEY, seeded);
     return seeded;
   } catch (err) {
-    console.warn("Netlify Blobs unavailable for opportunities:", err?.message || err);
-    return [...OPPORTUNITIES];
+    console.warn("Netlify Blobs unavailable for opportunities, using seed:", err?.message || err);
+    return OPPORTUNITIES.map((o) => ({ ...o }));
   }
 }
 
@@ -120,20 +157,31 @@ export async function saveOpportunities(opps) {
   }
 }
 
-export async function addOpportunity(opp) {
+export async function createOpportunity(opp) {
   const opps = await getOpportunities();
-  opps.unshift(opp);
+  const record = {
+    ...opp,
+    id: opp.id || `opp_${Date.now().toString(36)}`,
+    created_at: opp.created_at || new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+  opps.unshift(record);
   await saveOpportunities(opps);
-  return opp;
+  return record;
 }
 
 export async function updateOpportunity(oppId, patch) {
   const opps = await getOpportunities();
   const idx = opps.findIndex((o) => o.id === oppId);
   if (idx === -1) return null;
-  opps[idx] = { ...opps[idx], ...patch, updated_at: new Date().toISOString() };
+  const updated = {
+    ...opps[idx],
+    ...patch,
+    updated_at: new Date().toISOString(),
+  };
+  opps[idx] = updated;
   await saveOpportunities(opps);
-  return opps[idx];
+  return updated;
 }
 
 export async function deleteOpportunity(oppId) {
@@ -144,218 +192,196 @@ export async function deleteOpportunity(oppId) {
   return true;
 }
 
-/**
- * Record editorial learning signals (approved/rejected/edited) in Netlify Blobs.
- */
-export async function recordDraftLearning(draft, outcome, actor = "Aryan") {
-  try {
-    const store = getBlobStore();
-    const existing = (await store.get(LEARNINGS_KEY, { type: "json" })) || [];
-    const entry = {
-      draft_id: draft?.id || null,
-      topic: draft?.topic || "",
-      hook_formula: draft?.hook_formula || draft?.hookFormula || "",
-      outcome,
-      actor,
-      char_count: draft?.char_count || draft?.content?.length || 0,
-      recorded_at: new Date().toISOString(),
-    };
-    const next = [entry, ...(Array.isArray(existing) ? existing : [])].slice(0, 100);
-    await store.setJSON(LEARNINGS_KEY, next);
+// =========================================================================
+// Self-Learning Bayesian Weights & Telemetry Persistence
+// =========================================================================
 
-    const hookKey = entry.hook_formula || "Standard Hook";
-    const positive = outcome !== "rejected";
-    const reward = outcome === "published" ? 1.0 : outcome === "rejected" ? 0 : positive ? 0.85 : 0;
-    await recordLearningEvent("hook_formula", hookKey, positive ? outcome : "rejected", reward, {
-      draft_id: entry.draft_id,
-      topic: entry.topic,
-      actor,
-    }).catch(() => {});
-    return entry;
-  } catch (err) {
-    console.warn("recordDraftLearning skipped:", err?.message || err);
-    return null;
-  }
-}
-
-/**
- * Self-learning engine state (Beta-bandit weights per domain/item) persisted in Netlify Blobs.
- */
 function defaultLearningState() {
-  const now = new Date().toISOString();
   return {
     version: 1,
+    updated_at: new Date().toISOString(),
     weights: {},
     events: [],
     external_profile: null,
-    created_at: now,
-    updated_at: now,
-  };
-}
-
-function normalizeLearningState(raw) {
-  const base = defaultLearningState();
-  if (!raw || typeof raw !== "object") return base;
-  return {
-    ...base,
-    ...raw,
-    weights: raw.weights && typeof raw.weights === "object" ? raw.weights : {},
-    events: Array.isArray(raw.events) ? raw.events : [],
-    updated_at: raw.updated_at || base.updated_at,
   };
 }
 
 export async function getLearningState() {
   try {
     const store = getBlobStore();
-    const existing = await store.get(LEARNING_KEY, { type: "json" });
-    if (existing && typeof existing === "object") {
-      return normalizeLearningState(existing);
+    const state = await store.get(LEARNING_KEY, { type: "json" });
+    if (state && typeof state === "object" && state.weights) {
+      return state;
     }
-    const seeded = defaultLearningState();
-    await store.setJSON(LEARNING_KEY, seeded);
-    return seeded;
+    const fresh = defaultLearningState();
+    await store.setJSON(LEARNING_KEY, fresh);
+    return fresh;
   } catch (err) {
-    console.warn("Netlify Blobs unavailable for learning state, using in-memory:", err?.message || err);
-    if (!memoryLearningState) memoryLearningState = defaultLearningState();
-    return memoryLearningState;
+    return defaultLearningState();
   }
 }
 
 export async function saveLearningState(state) {
-  const next = normalizeLearningState({ ...state, updated_at: new Date().toISOString() });
   try {
     const store = getBlobStore();
-    await store.setJSON(LEARNING_KEY, next);
+    state.updated_at = new Date().toISOString();
+    await store.setJSON(LEARNING_KEY, state);
     return true;
   } catch (err) {
-    console.error("Failed to save learning state:", err?.message || err);
-    memoryLearningState = next;
     return false;
   }
 }
 
-const POSITIVE_OUTCOMES = new Set(["approved", "published", "scheduled", "edited", "edited_approved"]);
-
-function isPositiveOutcome(outcome) {
-  return POSITIVE_OUTCOMES.has(String(outcome || "").toLowerCase());
+function normalizeHookKey(hook) {
+  const raw = String(hook || "").trim();
+  if (!raw) return "Standard Hook";
+  const m = raw.match(/^(F\d{1,2})\b/i);
+  return m ? m[1].toUpperCase() : raw.slice(0, 48);
 }
 
-function posteriorMean(w) {
-  const alpha = Number(w?.alpha ?? 1) || 1;
-  const beta = Number(w?.beta ?? 1) || 1;
-  return alpha / Math.max(1e-6, alpha + beta);
+function classifyLengthBand(chars) {
+  if (!chars || chars <= 0) return "unknown";
+  if (chars < 800) return "short (<800)";
+  if (chars <= 1400) return "optimal (800-1400)";
+  if (chars <= 2200) return "long (1400-2200)";
+  return "ultra (>2200)";
 }
 
-export async function recordLearningEvent(domain, itemKey, outcome, reward = 0.85, metadata = {}) {
+export async function recordLearningEvent(domain, itemKey, outcome, reward = 0.5, metadata = {}) {
   const state = await getLearningState();
-  const dom = String(domain || "hook_formula");
-  const key = String(itemKey || "Standard Hook");
-  const rw = Math.min(1, Math.max(0, Number(reward) || 0));
+  const clamped = Math.max(0, Number(reward) || 0);
+  const succ = Math.min(1, clamped);
+  const fail = Math.max(0, 1 - succ);
 
-  if (!state.weights[dom] || typeof state.weights[dom] !== "object") state.weights[dom] = {};
-  const w = state.weights[dom][key] || { alpha: 1, beta: 1, pulls: 0, total_reward: 0 };
-  if (isPositiveOutcome(outcome)) {
-    w.alpha = (Number(w.alpha) || 1) + rw;
-  } else {
-    w.beta = (Number(w.beta) || 1) + Math.max(0, 1 - rw);
-  }
-  w.pulls = (Number(w.pulls) || 0) + 1;
-  w.total_reward = (Number(w.total_reward) || 0) + rw;
-  state.weights[dom][key] = w;
-
-  const event = {
-    domain: dom,
-    item_key: key,
-    outcome: String(outcome || "approved"),
-    reward: rw,
-    metadata: metadata && typeof metadata === "object" ? metadata : {},
-    recorded_at: new Date().toISOString(),
+  if (!state.weights[domain]) state.weights[domain] = {};
+  const prev = state.weights[domain][itemKey] || {
+    alpha: 1,
+    beta: 1,
+    pulls: 0,
+    total_reward: 0,
+    last_outcome: null,
   };
-  state.events = [event, ...state.events].slice(0, 200);
-  state.updated_at = event.recorded_at;
+
+  state.weights[domain][itemKey] = {
+    alpha: Number((prev.alpha + succ).toFixed(4)),
+    beta: Number((prev.beta + fail).toFixed(4)),
+    pulls: prev.pulls + 1,
+    total_reward: Number((prev.total_reward + clamped).toFixed(4)),
+    last_outcome: outcome,
+    updated_at: new Date().toISOString(),
+  };
+
+  state.events.unshift({
+    domain,
+    item_key: itemKey,
+    outcome,
+    reward: clamped,
+    metadata,
+    created_at: new Date().toISOString(),
+  });
+  state.events = state.events.slice(0, 150);
+
   await saveLearningState(state);
   return state;
 }
 
+export async function recordDraftLearning(draft, outcome, actor = "system") {
+  const rewards = {
+    approved: 0.85,
+    scheduled: 0.9,
+    published: 1.0,
+    edited_approved: 0.7,
+    edited: 0.55,
+    rejected: 0.0,
+  };
+  const reward = rewards[outcome] ?? 0.5;
+  const hookKey = normalizeHookKey(draft.hook_formula || draft.hookFormula);
+  const angleKey = String(draft.angle || "General").slice(0, 60);
+  const chars = Number(draft.char_count || draft.characterCount || (draft.content || "").length || 0);
+  const band = classifyLengthBand(chars);
+  const topic = String(draft.topic || "LinkedIn Post").slice(0, 120);
+
+  await recordLearningEvent("hook_formula", hookKey, outcome, reward, { id: draft.id, topic, actor });
+  await recordLearningEvent("content_angle", angleKey, outcome, reward, { id: draft.id });
+  if (band !== "unknown") {
+    await recordLearningEvent("length_band", band, outcome, reward, { char_count: chars });
+  }
+  await recordLearningEvent("topic_history", topic, outcome, reward, { hook: hookKey });
+}
+
+export function buildLearnedGuidanceFromState(state) {
+  const hooksObj = state?.weights?.hook_formula || {};
+  const hooks = Object.entries(hooksObj)
+    .map(([k, w]) => ({ key: k, win: w.alpha / Math.max(1e-6, w.alpha + w.beta), pulls: w.pulls }))
+    .filter((x) => x.pulls > 0)
+    .sort((a, b) => b.win - a.win);
+
+  const bandsObj = state?.weights?.length_band || {};
+  const bands = Object.entries(bandsObj)
+    .map(([k, w]) => ({ key: k, win: w.alpha / Math.max(1e-6, w.alpha + w.beta), pulls: w.pulls }))
+    .filter((x) => x.pulls > 0)
+    .sort((a, b) => b.win - a.win);
+
+  const lines = [];
+  if (hooks.length > 0) {
+    lines.push(
+      `- Top-performing hook formulas: ${hooks
+        .slice(0, 3)
+        .map((h) => `${h.key} (${Math.round(h.win * 100)}%)`)
+        .join(", ")}`
+    );
+  }
+  if (bands.length > 0) {
+    lines.push(`- Preferred length band: ${bands[0].key}`);
+  }
+  return lines.length ? `SELF-LEARNING CALIBRATION:\n${lines.join("\n")}` : "";
+}
+
+export function selectTopicFromLearning(topics, state, recentDrafts = []) {
+  const recentSet = new Set(
+    recentDrafts.slice(0, 14).map((d) => String(d.topic || "").toLowerCase().trim())
+  );
+  const topicHist = state?.weights?.topic_history || {};
+  for (const k of Object.keys(topicHist)) {
+    recentSet.add(k.toLowerCase().trim());
+  }
+  const fresh = topics.filter((t) => !recentSet.has(t.toLowerCase().trim()));
+  const pool = fresh.length > 0 ? fresh : topics;
+  const idx = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) % pool.length;
+  return pool[idx];
+}
+
 export async function computeLearningInsights() {
   const state = await getLearningState();
-  const events = Array.isArray(state.events) ? state.events : [];
-  const rejections = events.filter((e) => String(e.outcome).toLowerCase() === "rejected").length;
-  const approvals = events.filter((e) => isPositiveOutcome(e.outcome)).length;
-
   const domains = {};
-  for (const [dom, items] of Object.entries(state.weights || {})) {
-    domains[dom] = Object.entries(items || {})
+  for (const [domain, items] of Object.entries(state.weights || {})) {
+    domains[domain] = Object.entries(items)
       .map(([item_key, w]) => ({
         item_key,
-        alpha: Number(w.alpha) || 1,
-        beta: Number(w.beta) || 1,
-        pulls: Number(w.pulls) || 0,
-        total_reward: Number(w.total_reward) || 0,
-        win_rate: posteriorMean(w),
+        ...w,
+        win_rate: Number((w.alpha / Math.max(1e-6, w.alpha + w.beta)).toFixed(4)),
       }))
       .sort((a, b) => b.win_rate - a.win_rate || b.pulls - a.pulls);
   }
-
-  const hookDomain = domains.hook_formula || [];
-  const topHook = hookDomain.find((h) => h.pulls > 0) || hookDomain[0] || null;
-  const worstHook = [...hookDomain].reverse().find((h) => h.pulls > 0) || null;
+  const hookEvents = (state.events || []).filter((e) => e.domain === "hook_formula");
+  const approvals = hookEvents.filter((e) => ["approved", "scheduled", "published", "edited_approved"].includes(e.outcome)).length;
+  const rejections = hookEvents.filter((e) => e.outcome === "rejected").length;
+  const total = approvals + rejections;
 
   return {
+    generated_at: new Date().toISOString(),
+    updated_at: state.updated_at,
     summary: {
-      total_events: events.length,
+      total_events_sampled: (state.events || []).length,
+      approval_rate: total ? Number((approvals / total).toFixed(4)) : null,
       approvals_count: approvals,
       rejections_count: rejections,
-      approval_rate: events.length ? approvals / events.length : null,
-      domains_tracked: Object.keys(domains).length,
-      top_hook_formula: topHook ? topHook.item_key : null,
+      top_hook_formula: domains.hook_formula?.[0]?.item_key || null,
+      preferred_length_band: domains.length_band?.[0]?.item_key || null,
     },
     domains,
-    top_hooks: hookDomain.slice(0, 3),
-    avoid_hooks: worstHook && worstHook.pulls > 0 ? [worstHook.item_key] : [],
+    prompt_guidance: buildLearnedGuidanceFromState(state),
+    recent_events: (state.events || []).slice(0, 15),
     external_profile: state.external_profile || null,
-    updated_at: state.updated_at,
-    generated_at: new Date().toISOString(),
   };
-}
-
-/**
- * Turn learned state into a prompt-injection guidance string for Gemini generation.
- */
-export function buildLearnedGuidanceFromState(state) {
-  const weights = state?.weights?.hook_formula || {};
-  const ranked = Object.entries(weights)
-    .map(([key, w]) => ({ key, pulls: Number(w?.pulls) || 0, win: posteriorMean(w) }))
-    .filter((h) => h.pulls > 0)
-    .sort((a, b) => b.win - a.win || b.pulls - a.pulls);
-  if (!ranked.length) return "";
-
-  const top = ranked.slice(0, 3).map((h) => `${h.key} (win rate ${h.win.toFixed(2)})`);
-  const avoid = ranked.slice(-2).filter((h) => h.win < 0.5).map((h) => h.key);
-  const lines = [
-    `Learned editorial guidance from ${ranked.reduce((s, h) => s + h.pulls, 0)} outcomes: prefer hook formulas like ${top.join(", ")}.`,
-  ];
-  if (avoid.length) lines.push(`Deprioritize hooks that underperformed: ${avoid.join(", ")}.`);
-  const profile = state?.external_profile;
-  if (profile && typeof profile === "object" && Object.keys(profile).length) {
-    lines.push(`External voice profile synced: ${JSON.stringify(profile).slice(0, 300)}`);
-  }
-  return lines.join("\n");
-}
-
-/**
- * Pick a daily topic that has not been drafted recently, rotating deterministically by day.
- */
-export function selectTopicFromLearning(topics, state, drafts) {
-  const list = Array.isArray(topics) && topics.length ? topics : ["General Thought Leadership"];
-  const recent = new Set(
-    (Array.isArray(drafts) ? drafts.slice(0, 10) : [])
-      .map((d) => String(d?.topic || "").trim().toLowerCase())
-      .filter(Boolean)
-  );
-  const fresh = list.filter((t) => !recent.has(String(t).trim().toLowerCase()));
-  const pool = fresh.length ? fresh : list;
-  const dayIndex = Math.floor(Date.now() / 86400000);
-  return pool[dayIndex % pool.length];
 }
