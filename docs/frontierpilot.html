@@ -709,26 +709,26 @@
       <span>Master Profile</span>
     </button>
 
-    <div class="nav-section-title mt-4">Extensions & AI Workflows</div>
-        <button class="nav-btn text-info fw-bold mb-1" data-tab="learning" onclick="switchFrontierPilotTab('learning', this)" style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.25);">
-      <i class="bi bi-mortarboard-fill"></i>
-      <span>🎓 Skills, Gigs & AI Hub</span>
+    <div class="nav-section-title mt-4">Workflows & Sync</div>
+    <button class="nav-btn" data-tab="learning" onclick="switchFrontierPilotTab('learning', this)">
+      <i class="bi bi-mortarboard"></i>
+      <span>Skills, Gigs & AI Hub</span>
     </button>
-    <button class="nav-btn text-success fw-bold mb-1" data-tab="outreach" onclick="switchFrontierPilotTab('outreach', this)" style="background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.25);">
+    <button class="nav-btn" data-tab="outreach" onclick="switchFrontierPilotTab('outreach', this)">
       <i class="bi bi-broadcast"></i>
-      <span>📢 Outreach Playbook</span>
+      <span>Outreach Playbook</span>
     </button>
-    <button class="nav-btn text-warning fw-bold mb-1" data-tab="ai-stack" onclick="switchFrontierPilotTab('ai-stack', this)" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.25);">
+    <button class="nav-btn" data-tab="ai-stack" onclick="switchFrontierPilotTab('ai-stack', this)">
       <i class="bi bi-magic"></i>
-      <span>✨ 7-in-1 AI Video Stack</span>
+      <span>AI Video & JD Stack</span>
     </button>
     <button class="nav-btn" data-tab="sync" onclick="switchFrontierPilotTab('sync', this)">
       <i class="bi bi-cloud-arrow-up"></i>
-      <span>Cloud & Multi-Sync Hub</span>
+      <span>Cloud Sync Hub</span>
     </button>
-    <button class="nav-btn text-info fw-bold mb-1" data-tab="creator-studio" onclick="switchFrontierPilotTab('creator-studio', this)" style="background: rgba(10, 102, 194, 0.15); border: 1px solid rgba(10, 102, 194, 0.35);">
+    <button class="nav-btn" data-tab="creator-studio" onclick="switchFrontierPilotTab('creator-studio', this)">
       <i class="bi bi-linkedin"></i>
-      <span>LinkedIn Creator Hub</span>
+      <span>Creator Studio</span>
       <span class="badge bg-primary ms-auto" id="creatorQueueBadge" style="font-size: 10px;">0</span>
     </button>
 
@@ -757,54 +757,46 @@
             <li class="breadcrumb-item active text-dark fw-semibold" id="frontierpilotBreadcrumb">Career Radar</li>
           </nav>
           <div class="d-flex align-items-center gap-2">
-            <h4 class="fw-bold mb-0 text-dark" id="viewTitle">Career Overview & Applications</h4>
-            <span class="badge bg-success bg-opacity-10 text-success fw-bold border border-success border-opacity-25" id="onlineBadge" style="font-size: 11px;">
-              <i class="bi bi-shield-check me-1"></i> Standalone & Offline Ready
-            </span>
-            <span class="badge border border-success border-opacity-30 fw-semibold d-inline-flex align-items-center" style="background: rgba(16, 185, 129, 0.12); color: #34d399; font-size: 11px;" id="autoSyncBadge" title="Cockpit continuously auto-updates from server, Notion, and Slack">
-              <span class="pulse-dot"></span> <span id="autoSyncText">Auto-Sync: Live</span>
+            <h4 class="fw-bold mb-0 text-dark" id="viewTitle">Career Overview</h4>
+            <span class="badge border border-success border-opacity-30 fw-semibold d-inline-flex align-items-center" style="background: rgba(16, 185, 129, 0.12); color: #34d399; font-size: 11px;" id="autoSyncBadge" title="Cockpit continuously auto-updates from Netlify Blobs & Slack">
+              <span class="pulse-dot"></span> <span id="autoSyncText">Live</span>
             </span>
           </div>
         </div>
       </div>
-      <!-- Desktop Actions -->
-      <div class="frontierpilot-header-actions d-none d-lg-flex align-items-center gap-2 flex-wrap">
-        <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2 px-2 py-1 shadow-sm" onclick="openCommandPalette()" style="font-size: 12px; border-radius: var(--radius-sm);" title="Quick Action & Search (⌘K)">
+      <!-- Desktop Actions (Clean & Consolidated) -->
+      <div class="frontierpilot-header-actions d-none d-lg-flex align-items-center gap-2">
+        <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2 px-3 py-1" onclick="openCommandPalette()" style="font-size: 12px; border-radius: var(--radius-sm);" title="Quick Action & Search (⌘K)">
           <i class="bi bi-search"></i>
-          <span>Search / Command</span>
+          <span>Search</span>
           <kbd class="bg-light text-muted border px-1" style="font-size: 10px;">⌘K</kbd>
         </button>
-        <button class="btn btn-warning btn-sm fw-bold shadow-sm" onclick="openJdModal()">
-          <i class="bi bi-magic me-1"></i> ✨ Paste JD (AI Stack)
+        <button class="btn btn-outline-primary btn-sm fw-semibold px-3" onclick="openAddModal()">
+          <i class="bi bi-plus-lg me-1"></i> Track Role
         </button>
-        <button class="btn btn-outline-info btn-sm fw-semibold" onclick="pullNotionUpdates()" title="Pull changes made directly in Notion Database">
-          <i class="bi bi-arrow-down-circle me-1"></i> Pull Notion
-        </button>
-        <button class="btn btn-outline-light btn-sm fw-semibold" onclick="syncWixCms()" title="Push posts and jobs to Wix Headless CMS">
-          <i class="bi bi-globe me-1"></i> Sync Wix
-        </button>
-        <button class="btn btn-outline-warning btn-sm fw-semibold" onclick="dispatchSlackDigest()" title="Send rich interactive card to Aryan's Slack">
-          <i class="bi bi-slack me-1"></i> Slack Card
-        </button>
-        <button class="btn btn-outline-dark btn-sm fw-semibold" onclick="openAddModal()">
-          <i class="bi bi-plus-lg me-1"></i> Track New Role
-        </button>
-        <button class="btn btn-primary btn-sm fw-bold shadow-sm" onclick="switchFrontierPilotTab('creator-studio')">
+        <button class="btn btn-primary btn-sm fw-bold px-3 shadow-sm" onclick="switchFrontierPilotTab('creator-studio')">
           <i class="bi bi-linkedin me-1"></i> Creator Studio
         </button>
-        <a href="/logout" class="btn btn-outline-danger btn-sm fw-semibold" title="Lock & sign out">
-          <i class="bi bi-box-arrow-right"></i>
-        </a>
-        <!-- Firebase Google Sign-In Hub -->
+        <div class="dropdown">
+          <button class="btn btn-outline-secondary btn-sm dropdown-toggle px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="More Tools & Sync">
+            <i class="bi bi-sliders me-1"></i> Tools
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-lg" style="min-width: 210px; font-size: 13px;">
+            <li><button class="dropdown-item py-2" onclick="openJdModal()"><i class="bi bi-magic text-warning me-2"></i>Paste JD (AI Stack)</button></li>
+            <li><button class="dropdown-item py-2" onclick="dispatchSlackDigest()"><i class="bi bi-slack text-info me-2"></i>Send Slack Digest</button></li>
+            <li><button class="dropdown-item py-2" onclick="triggerFrontierPilotFullSync()"><i class="bi bi-cloud-arrow-up text-primary me-2"></i>Cloud Sync</button></li>
+            <li><button class="dropdown-item py-2" onclick="pullNotionUpdates()"><i class="bi bi-arrow-down-circle text-info me-2"></i>Pull Notion</button></li>
+            <li><button class="dropdown-item py-2" onclick="syncWixCms()"><i class="bi bi-globe text-light me-2"></i>Sync Wix CMS</button></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><button class="dropdown-item py-2 text-danger" onclick="lockStudioSession()"><i class="bi bi-lock me-2"></i>Lock Studio</button></li>
+          </ul>
+        </div>
         <div id="firebaseAuthContainer" class="d-inline-flex align-items-center ms-1"></div>
       </div>
       <!-- Mobile Quick Actions -->
       <div class="d-flex d-lg-none align-items-center gap-1">
         <button class="btn btn-outline-secondary btn-sm p-2" onclick="openCommandPalette()" title="Search">
           <i class="bi bi-search"></i>
-        </button>
-        <button class="btn btn-outline-warning btn-sm p-2" onclick="dispatchSlackDigest()" title="Slack Digest">
-          <i class="bi bi-slack"></i>
         </button>
         <button class="btn btn-primary btn-sm px-2 py-1 fw-bold" onclick="switchFrontierPilotTab('creator-studio')" style="font-size: 12px;">
           <i class="bi bi-linkedin"></i>
@@ -815,42 +807,21 @@
     <!-- Body Container -->
     <div class="frontierpilot-body">
 
-      <!-- LinkedIn Studio Quick Bar -->
-      <div class="studio-jump-banner">
-        <div>
-          <strong class="d-block fs-6">📱 Connected to LinkedIn Creator & Approval Hub</strong>
-          <span style="font-size: 13px; opacity: 0.9;">Review drafts, schedule automated posts, or approve jobs with 1 tap directly from Slack or web.</span>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-          <button class="btn btn-light btn-sm fw-bold text-primary px-3 shadow-sm" onclick="switchFrontierPilotTab('creator-studio')">
-            Open Creator Hub →
-          </button>
-        </div>
-      </div>
-
       <!-- TAB 1: DASHBOARD -->
       <div id="tabDashboard">
-        <!-- Editorial Welcome Hero Card -->
-        <div class="card mb-4 p-4 border-0 shadow-sm" style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(56, 189, 248, 0.08) 100%); border-radius: 16px; border: 1px solid rgba(99, 102, 241, 0.25) !important;">
+        <!-- Clean Welcome Hero Card -->
+        <div class="card mb-4 p-4 border-0 shadow-sm" style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(56, 189, 248, 0.06) 100%); border-radius: 16px; border: 1px solid rgba(99, 102, 241, 0.25) !important;">
           <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
-              <div class="text-uppercase tracking-wider fw-bold text-primary small mb-1" style="font-size: 11px; letter-spacing: 1.2px;">Autonomous Career Intelligence • Orbitron AI</div>
-              <h2 class="mb-1 fw-bold text-dark" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', serif; font-size: 26px;">Welcome back, Aryan</h2>
-              <p class="text-secondary mb-0 small" style="max-width: 620px; font-weight: 500;">
-                15 live opportunity matches analyzed against your verified master profile. 1-tap tailored resume synthesis, recruiter direct-message generation, and LinkedIn thought leadership ready.
+              <div class="text-uppercase fw-bold text-primary small mb-1" style="font-size: 11px; letter-spacing: 1.2px;">Orbitron AI • 24/7 Cloud Cockpit</div>
+              <h2 class="mb-1 fw-bold text-dark" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif; font-size: 24px;">Welcome back, Aryan</h2>
+              <p class="text-secondary mb-0 small" style="max-width: 600px;">
+                Live opportunity radar, tailored resume synthesis, and direct LinkedIn publishing — synced via Netlify Blobs &amp; Slack.
               </p>
             </div>
-            <div class="d-flex flex-wrap gap-2">
-              <button class="btn btn-primary btn-sm fw-bold px-3 py-2 shadow-sm" onclick="openFrontierPilotModal('frontierpilotTrackModal')">
-                <i class="bi bi-plus-lg me-1"></i> Track New Role
-              </button>
-              <button class="btn btn-info btn-sm fw-bold text-white px-3 py-2 shadow-sm" onclick="switchFrontierPilotTab('creator-studio')">
-                <i class="bi bi-linkedin me-1"></i> Creator Studio
-              </button>
-              <button class="btn btn-dark btn-sm fw-semibold px-3 py-2" onclick="triggerFrontierPilotFullSync()">
-                <i class="bi bi-cloud-arrow-up me-1"></i> 5-Way Sync
-              </button>
-            </div>
+            <button class="btn btn-outline-primary btn-sm fw-semibold px-3 py-2" onclick="triggerFrontierPilotFullSync()">
+              <i class="bi bi-arrow-repeat me-1"></i> Sync Now
+            </button>
           </div>
         </div>
         <!-- 4 Funnel Metric Cards -->
@@ -4917,6 +4888,11 @@ function startAutoUpdateEngine() {
   window.addEventListener('focus', () => {
     performAutoUpdateCheck(false);
   });
+}
+
+function lockStudioSession() {
+  try { localStorage.removeItem('fp_api_token'); } catch (_) {}
+  window.location.reload();
 }
 
 startAutoUpdateEngine();
