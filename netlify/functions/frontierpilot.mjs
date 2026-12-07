@@ -69,8 +69,11 @@ export default async (req) => {
     const org = opp.organization || "Team";
     const title = opp.title || "Engineering Role";
     const reason = opp.match_reason || "AI systems architecture, Python/Flask & LLM evaluation";
+    const recruiterDm =
+      `Hi! Saw the ${title} opening at ${org}. I work on LLM safety/red-teaming & production AI pipelines (${reason}) — would love to share my portfolio and connect.`;
     return jsonRes({
       success: true,
+      recruiter_dm: recruiterDm,
       pitch: {
         email_subject: `Application: ${title} — Aryan Sharma (${opp.match_score || 92}% match)`,
         email_body:
@@ -81,8 +84,8 @@ export default async (req) => {
           `• Published empirical LLM prompt-injection & red-teaming research.\n` +
           `• AI Evaluation Specialist at Handshake.\n\n` +
           `Best,\nAryan Sharma\nhttps://aryansharma906.netlify.app`,
-        linkedin_dm:
-          `Hi! Saw the ${title} opening at ${org}. I work on LLM safety/red-teaming & production AI pipelines (${reason}) — would love to share my portfolio and connect.`,
+        linkedin_dm: recruiterDm,
+        recruiter_dm: recruiterDm,
       },
     });
   }
@@ -177,8 +180,8 @@ export default async (req) => {
     return jsonRes({ success: true, opportunity: newOpp });
   }
 
-  // 8. Update opportunity: PUT /api/opportunities/:id
-  if (req.method === "PUT") {
+  // 8. Update opportunity: PUT/POST /api/opportunities/:id
+  if (req.method === "PUT" || (req.method === "POST" && pathname.split("/").filter(Boolean).length > 2)) {
     const parts = pathname.split("/").filter(Boolean);
     const oppId = parts[parts.length - 1] || "";
     const body = await req.json().catch(() => ({}));
