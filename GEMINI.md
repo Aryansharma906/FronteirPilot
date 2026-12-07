@@ -7,7 +7,7 @@ This file is the configuration and operations manual for **Google Antigravity** 
 ## 1. System Architecture
 
 This repository contains:
-- **12 LinkedIn Marketing Skills** (`skills/*/SKILL.md`): Post Writer, Comment Drafter, Reply Handler, Post Audit, Humanizer, Hook Extractor, Content Planner, Engagement Monitor, Profile Optimizer, Employee Advocacy, Repurposer, and Interviewer.
+- **12 LinkedIn Marketing Skills** (`skills/*/SKILL.md`): Post Writer, Comment Drafter, Reply Handler, Humanizer (rewrite + `--mode audit` + profile/emoji/detector/rules sub-tools), Hook Extractor, Content Planner, Thread Monitor, Engager Analytics, Profile Optimizer, Employee Advocacy, Repurposer, and Interviewer.
 - **24/7 Netlify Cloud Platform** (`https://frontierpilot-studio.netlify.app`): Always-on global edge deployment with Serverless Functions (`netlify/functions/`), running continuously without requiring a local machine.
 - **Hermes Agent Autonomous Gateway** (`/api/hermes/*`, `HERMES.md`, `hermes.json`): Serverless bridge for Nous Research's Hermes Agent to discover skills, dispatch tasks, and trigger instant CI/CD redeployments.
 - **Database & Cloud Architecture Mandate**:

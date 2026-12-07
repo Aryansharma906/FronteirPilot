@@ -155,6 +155,31 @@ class TestSelfLearningEngine(unittest.TestCase):
         self.assertEqual(loaded["summary"]["approvals_count"], 1)
         self.assertEqual(loaded["summary"]["rejections_count"], 1)
 
+    def test_draft_metrics_and_rejected_topics_survive_other_domain_events(self):
+        self.engine.record_draft_outcome(
+            {"id": "d_keep_ok", "topic": "Kept Approved Post", "hook_formula": "F02", "content": "A" * 1000},
+            "approved",
+        )
+        self.engine.record_draft_outcome(
+            {"id": "d_keep_rej", "topic": "Rejected Fluff Topic", "hook_formula": "F09", "content": "B" * 1000},
+            "rejected",
+        )
+        for i in range(15):
+            self.engine.record_opportunity_outcome(
+                {
+                    "id": f"opp_flood_{i}",
+                    "category": "AI Fellowship",
+                    "location": "Remote",
+                    "matching_skills": ["Python", "Eval", "Safety", "Linux", "Docker"],
+                },
+                "approve_job",
+            )
+
+        report = self.engine.get_insights_report()
+        self.assertEqual(report["summary"]["approvals_count"], 1)
+        self.assertEqual(report["summary"]["rejections_count"], 1)
+        self.assertIn("Rejected Fluff Topic", report["prompt_guidance"])
+
 
 if __name__ == "__main__":
     unittest.main()

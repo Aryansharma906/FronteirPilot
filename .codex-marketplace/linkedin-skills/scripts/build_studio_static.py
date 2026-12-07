@@ -27,22 +27,16 @@ def build() -> None:
     print("🔨 Verifying & Syncing Static PWA Distribution for GitHub Pages & Netlify...")
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Use docs/frontierpilot.html if it carries newer Firebase/PWA features,
-    # otherwise fall back to studio/templates/dossier.html.
-    canonical_path = DOCS_DIR / "frontierpilot.html"
+    # Use studio/templates/frontierpilot.html as the primary canonical source
+    canonical_path = TEMPLATES_DIR / "frontierpilot.html"
     if not canonical_path.exists():
-        canonical_path = TEMPLATES_DIR / "dossier.html"
+        canonical_path = DOCS_DIR / "frontierpilot.html"
 
     canonical_html = _ensure_api_auth(canonical_path.read_text(encoding="utf-8"))
-    for name in ("frontierpilot.html", "dossier.html", "gethired.html"):
+    for name in ("frontierpilot.html", "dossier.html", "gethired.html", "index.html"):
         (DOCS_DIR / name).write_text(canonical_html, encoding="utf-8")
 
-    index_path = DOCS_DIR / "index.html"
-    if index_path.exists():
-        index_html = _ensure_api_auth(index_path.read_text(encoding="utf-8"))
-        index_path.write_text(index_html, encoding="utf-8")
-
-    print("✅ Static Studio & FrontierPilot PWA variants synced cleanly!")
+    print("✅ Static Studio & FrontierPilot PWA variants synced cleanly from studio/templates/frontierpilot.html!")
 
 
 if __name__ == "__main__":

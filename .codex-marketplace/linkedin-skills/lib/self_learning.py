@@ -378,7 +378,7 @@ class SelfLearningEngine:
         hooks = [w for w in db_get_learning_weights("hook_formula") if int(w.get("pulls", 0)) > 0]
         lengths = [w for w in db_get_learning_weights("length_band") if int(w.get("pulls", 0)) > 0]
         angles = [w for w in db_get_learning_weights("content_angle") if int(w.get("pulls", 0)) > 0]
-        recent_events = db_list_learning_events(limit=30)
+        recent_hook_events = db_list_learning_events("hook_formula", limit=30)
 
         lines: List[str] = []
         if hooks:
@@ -403,8 +403,8 @@ class SelfLearningEngine:
 
         rejected_topics = [
             (e.get("metadata") or {}).get("topic")
-            for e in recent_events
-            if e.get("domain") == "hook_formula" and e.get("outcome") == "rejected"
+            for e in recent_hook_events
+            if e.get("outcome") == "rejected"
         ]
         rejected_topics = [t for t in rejected_topics if t][:2]
         if rejected_topics:
@@ -529,7 +529,7 @@ class SelfLearningEngine:
             by_domain.setdefault(dom, []).append(enriched)
 
         events = db_list_learning_events(limit=50)
-        draft_events = [e for e in events if e.get("domain") == "hook_formula"]
+        draft_events = db_list_learning_events("hook_formula", limit=200)
         approvals = sum(1 for e in draft_events if e.get("outcome") in ("approved", "scheduled", "published", "edited_approved"))
         rejections = sum(1 for e in draft_events if e.get("outcome") == "rejected")
         total_decisions = approvals + rejections

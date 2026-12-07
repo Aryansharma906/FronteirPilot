@@ -209,18 +209,18 @@ getHired bundles **12 production-grade AI skills** for Claude Code and Codex:
 
 | Skill | Category | Capabilities & 2026 Standards |
 |---|---|---|
-| **Post Writer** | Content Engine | Drafts high-engagement posts using 20 proven 2026 hook formulas (anaphora, R.I.P. obituary, curiosity gap, false binary). |
-| **Comment Drafter** | Engagement | Drafts high-signal, thoughtful comments on target LinkedIn posts from their URLs. |
-| **Reply Handler** | Engagement | Handles LinkedIn's 2-level thread flattening; sweeps entire comment threads and drafts warm replies. |
-| **Post Audit** | Quality Gate | Audits drafts against 2026 algorithm rules, paragraph density limits, and AI-detection patterns before posting. |
-| **Humanizer** | Polish | Removes synthetic AI vocabulary ("leverage", "streamline", "delve"), eliminates stacked triads, and balances em dashes. |
-| **Hook Extractor** | Research | Reverse-engineers the structural hook formula from any viral post and outputs an editable template. |
+| **Post Writer** | Content Engine | Drafts high-engagement posts using 20 proven 2026 hook formulas (anaphora, R.I.P. obituary, curiosity gap, false binary) and founder angles. |
+| **Comment Drafter** | Engagement | Drafts high-signal, thoughtful comments on target LinkedIn posts from URLs, or reshares posts with optional commentary. |
+| **Reply Handler** | Engagement | Handles LinkedIn's 2-level thread flattening; drafts single replies or sweeps entire comment threads in one batch. |
+| **Humanizer** | Polish & Audit | Density-scored AI-tell rewriter plus `--mode audit` (20-point pre-publish checklist), `--mode profile`, emoji detector, detector spread tester, and rule explainer. |
+| **Hook Extractor** | Research | Reverse-engineers the structural hook formula (F1–F20) from any viral post and outputs an editable template. |
 | **Content Planner** | Strategy | Generates 7-day founder content schedules with daily topics, formats, posting times, and target engagement profiles. |
-| **Engagement Monitor** | Analytics | Tracks author reply windows (6–24h) and segments commenters by ICP fit (peer, prospect, partner). |
-| **Profile Optimizer** | Branding | Rewrites headlines, About summaries, and Featured sections for 2026 inbound conversion patterns. |
-| **Employee Advocacy** | Growth | Outlines a 14-day team advocacy launch, cadence, brand governance, and ROI metrics. |
-| **Repurposer** | Cross-Platform | Transforms blogs, newsletters, or career achievements into native 900–1,300 char LinkedIn posts. |
-| **Interviewer** | Story Bank | Conducts interactive interviews to extract authentic milestones, metrics, and turning points without hallucinations. |
+| **Thread Monitor** | Monitoring | Tracks which of your comments earned author replies inside the 6–24h warm-reply window and routes warm threads to Reply Handler. |
+| **Engager Analytics** | Analytics | Pulls likers and commenters on any post and segments them by ICP fit (peer, aspirational, prospect, other) with outbound action lists. |
+| **Profile Optimizer** | Branding | Rewrites headlines, About summaries, Featured, Experience, and Skills for 2026 inbound conversion patterns. |
+| **Employee Advocacy** | Growth | Outlines a 14-day team advocacy launch, cadence matrix, brand-safe governance SLA, and ROI metrics. |
+| **Repurposer** | Cross-Platform | Transforms tweets, threads, videos, blogs, or career milestones into native 900–1,300 char LinkedIn posts. |
+| **Interviewer** | Story Bank | Conducts interactive interviews to extract authentic milestones, metrics, scars, and turning points into `references/story-bank.md`. |
 
 ---
 
