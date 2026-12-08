@@ -5,9 +5,9 @@
  * and 1-tap authentication on Netlify CDN and local development.
  */
 
-// Default configuration with safe fallback
+// Default configuration (requires window.__FIREBASE_CONFIG__ with a valid Firebase Web API key)
 const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyAZdruWXjQ-mbfBu3_pTYP3V3VwCpDkLQk",
+  apiKey: "",
   authDomain: "frontierpilot-studio.firebaseapp.com",
   projectId: "frontierpilot-studio",
   storageBucket: "frontierpilot-studio.appspot.com",
@@ -21,10 +21,14 @@ let currentUser = null;
 // Initialize Firebase Auth
 export async function initFirebaseAuth() {
   try {
+    const config = window.__FIREBASE_CONFIG__ || DEFAULT_FIREBASE_CONFIG;
+    if (!config?.apiKey) {
+      throw new Error("Firebase Web API key not configured");
+    }
+
     const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js");
     const { getAuth, GoogleAuthProvider, onAuthStateChanged, getRedirectResult } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
 
-    const config = window.__FIREBASE_CONFIG__ || DEFAULT_FIREBASE_CONFIG;
     const app = getApps().length === 0 ? initializeApp(config) : getApps()[0];
     
     auth = getAuth(app);
