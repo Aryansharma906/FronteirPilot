@@ -35,7 +35,7 @@ jobs:
           GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
           NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
           NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
-          FRONTIERPILOT_URL: "https://frontierpilot-studio.netlify.app"
-          STUDIO_URL: "https://frontierpilot-studio.netlify.app"
+          FRONTIERPILOT_URL: "https://frontierpilot-studio.vercel.app"
+          STUDIO_URL: "https://frontierpilot-studio.vercel.app"
         run: |
           python3 scripts/sync_frontierpilot.py --all --dispatch-jobs
