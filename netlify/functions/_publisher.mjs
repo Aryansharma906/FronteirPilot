@@ -86,14 +86,15 @@ export function verifyTapSignature(draftId, action, sig) {
 }
 
 export function getSiteUrl(reqUrl) {
-  const configured = getEnv("STUDIO_URL") || getEnv("URL");
-  if (configured) return configured.replace(/\/+$/, "");
-  if (reqUrl) {
-    try {
-      return new URL(reqUrl).origin;
-    } catch (_) {}
-  }
-  return "https://frontierpilot-studio.netlify.app";
+  const production = "https://frontierpilot-studio.vercel.app";
+  if (getEnv("VERCEL_ENV") === "production") return production;
+  const configured = getEnv("STUDIO_URL") || getEnv("FRONTIERPILOT_URL") || getEnv("URL");
+  try {
+    const url = new URL(configured || reqUrl);
+    if (url.hostname === "frontierpilot-studio.netlify.app") return production;
+    if (["https:", "http:"].includes(url.protocol)) return url.origin;
+  } catch {}
+  return production;
 }
 
 export function getDefaultScheduleSlot() {
@@ -298,7 +299,7 @@ export async function publishDraft(draft, scheduledTime) {
 }
 
 export function buildSlackApprovalBlocks(draft, siteUrl) {
-  const baseUrl = siteUrl || getSiteUrl();
+  const baseUrl = getSiteUrl(siteUrl);
   const draftId = draft.id;
   const topic = draft.topic || "LinkedIn Post";
   const hook = draft.hook_formula || draft.hookFormula || "Proven Hook";
