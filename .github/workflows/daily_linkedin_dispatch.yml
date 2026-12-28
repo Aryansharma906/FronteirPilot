@@ -26,7 +26,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Generate Post with Self-Learning + Gemini & Sync to Netlify/Slack
+      - name: Generate Post with Self-Learning + Gemini & Sync to Vercel/Slack
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -37,7 +37,7 @@ jobs:
           LINKEDIN_PLATFORM_ID: ${{ secrets.LINKEDIN_PLATFORM_ID }}
           FRONTIER_MASTER_PIN: ${{ secrets.FRONTIER_MASTER_PIN }}
           HERMES_API_KEY: ${{ secrets.HERMES_API_KEY }}
-          FRONTIERPILOT_URL: "https://frontierpilot-studio.netlify.app"
-          STUDIO_URL: "https://frontierpilot-studio.netlify.app"
+          FRONTIERPILOT_URL: "https://frontierpilot-studio.vercel.app"
+          STUDIO_URL: "https://frontierpilot-studio.vercel.app"
         run: |
           python3 scripts/run_slack_pipeline.py --auto-generate
